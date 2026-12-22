@@ -42,8 +42,11 @@ class DailyParkingCheckWorker(
                     ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                     ?: nightContext.targetRestrictionDate
 
-                // Ensure independent local ~19:00 fallback reminder is armed on daily runs
-                if (runType == WorkScheduler.RUN_TYPE_DAILY && prefs.notificationsEnabled && prefs.failureNotificationsEnabled) {
+                // Ensure independent ~19:00 fallback reminder is armed when local or remote failure warnings are enabled
+                val barkSettings = container.barkRecipientRepository.getSettings()
+                val shouldArmFallback = (prefs.notificationsEnabled && prefs.failureNotificationsEnabled) ||
+                    (barkSettings.remoteNotificationsEnabled && barkSettings.remoteFailureWarningsEnabled)
+                if (runType == WorkScheduler.RUN_TYPE_DAILY && shouldArmFallback) {
                     scheduler.scheduleFallbackReminder(targetDate, now)
                 }
 
@@ -87,6 +90,33 @@ class DailyParkingCheckWorker(
                         }
                     } else {
                         repository.log("INFO", "NOTIF", "Notification ignorée : $decision.")
+                    }
+
+                    // Independent remote iPhone (Bark) delivery — isolated so failures never block native alerts or future checks
+                    val latestBarkSettings = container.barkRecipientRepository.getSettings()
+                    if (latestBarkSettings.remoteNotificationsEnabled) {
+                        try {
+                            val barkReport = container.barkDeliveryManager.deliverStatusToEnabledRecipients(
+                                targetDate = currentState.targetDate,
+                                status = currentState.status,
+                                now = now,
+                            )
+                            if (barkReport.hasRetryableFailures) {
+                                scheduler.scheduleBarkStatusRetry(
+                                    targetRestrictionDate = currentState.targetDate,
+                                    status = currentState.status,
+                                    now = now,
+                                )
+                            } else {
+                                scheduler.cancelBarkRetries()
+                            }
+                        } catch (e: Exception) {
+                            repository.log(
+                                "ERROR",
+                                "BARK",
+                                "Erreur isolée lors de l'envoi distant : ${e.javaClass.simpleName}",
+                            )
+                        }
                     }
                 } else {
                     // Missing target date or fetch/parse error -> schedule next retry slot

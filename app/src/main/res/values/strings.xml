@@ -13,19 +13,46 @@
     <string name="channel_status_description">Notifications quotidiennes sur l\'autorisation ou l\'interdiction du stationnement hivernal de nuit.</string>
     <string name="channel_alerts_name">Alertes de vérification</string>
     <string name="channel_alerts_description">Rappels lorsque le statut officiel n\'a pas pu être confirmé.</string>
+    <string name="channel_updates_name">Mises à jour de l\'application</string>
+    <string name="channel_updates_description">Alerte lorsqu\'une nouvelle version stable est publiée sur GitHub.</string>
+
+    <!-- French Plurals for Monthly History Stats (fr-CA: 0 & 1 are singular in French, >= 2 plural) -->
+    <plurals name="history_stat_authorized">
+        <item quantity="zero">%d autorisée</item>
+        <item quantity="one">%d autorisée</item>
+        <item quantity="other">%d autorisées</item>
+    </plurals>
+    <plurals name="history_stat_partial">
+        <item quantity="zero">%d partielle</item>
+        <item quantity="one">%d partielle</item>
+        <item quantity="other">%d partielles</item>
+    </plurals>
+    <plurals name="history_stat_prohibited">
+        <item quantity="zero">%d interdite</item>
+        <item quantity="one">%d interdite</item>
+        <item quantity="other">%d interdites</item>
+    </plurals>
+    <plurals name="bark_active_recipients">
+        <item quantity="zero">%d appareil actif</item>
+        <item quantity="one">%d appareil actif</item>
+        <item quantity="other">%d appareils actifs</item>
+    </plurals>
 
     <!-- Actions & Common -->
     <string name="action_refresh">Actualiser</string>
     <string name="action_refresh_now">Actualiser maintenant</string>
-    <string name="action_open_official_site">Site officiel de la Ville</string>
-    <string name="action_view_excluded_streets">Consulter la carte et les rues exclues</string>
+    <string name="action_open_official_site">Site officiel</string>
+    <string name="action_view_excluded_streets">Voir les rues exclues</string>
     <string name="action_open_regulations">Règlementation municipale</string>
-    <string name="action_enable_notifications">Autoriser les notifications</string>
+    <string name="action_enable_notifications">Autoriser</string>
     <string name="action_cancel">Annuler</string>
     <string name="action_confirm">Confirmer</string>
     <string name="action_close">Fermer</string>
 
+    <!-- Share -->
+    <string name="share_app_message">Voici Stationnement Blainville, une application gratuite pour recevoir les alertes de stationnement hivernal à Blainville.</string>
+
     <!-- Disclaimer -->
     <string name="disclaimer_title">Application indépendante et non officielle</string>
-    <string name="disclaimer_body">Cette application est un outil citoyen indépendant, non affilié à la Ville de Blainville. Les renseignements publiés sur le site officiel de la Ville de Blainville ainsi que la signalisation installée sur la voie publique ont toujours préséance.</string>
+    <string name="disclaimer_body">Outil citoyen indépendant, sans affiliation avec la Ville de Blainville. Le site officiel de la Ville et la signalisation sur rue ont toujours préséance.</string>
 </resources>

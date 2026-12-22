@@ -1,12 +1,14 @@
 package com.example.ui.screens
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,33 +25,50 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ParkingRecordEntity
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.ParkingStatus
-import com.example.ui.components.statusBadgeShortText
+import com.example.ui.components.statusCompactHistoryLabel
 import com.example.ui.components.statusIconFor
+import com.example.ui.components.statusSelectedDaySummary
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.statusPaletteFor
 import com.example.ui.viewmodel.HistoryDisplayMode
@@ -59,339 +76,424 @@ import com.example.ui.viewmodel.HistoryUiState
 import java.time.LocalDate
 import java.time.YearMonth
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     uiState: HistoryUiState,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onJumpToToday: () -> Unit = {},
+    onLeaveScreen: () -> Unit = {},
     onDisplayModeChange: (HistoryDisplayMode) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
+    val haptics = LocalHapticFeedback.current
 
-    Box(
+    var detailSheetTarget by remember { mutableStateOf<Pair<LocalDate, ParkingRecordEntity?>?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { onLeaveScreen() }
+    }
+
+    detailSheetTarget?.let { (date, record) ->
+        HistoryDetailBottomSheet(
+            date = date,
+            record = record,
+            isDark = isDark,
+            onDismiss = { detailSheetTarget = null },
+        )
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = {
+            if (!uiState.isRefreshing) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onRefresh()
+            }
+        },
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 640.dp)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Minimal Header
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = "Historique",
                             style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Text(
-                            text = "Calendrier récapitulatif officiel enregistré",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !uiState.isRefreshing,
-                        modifier = Modifier.testTag("history_refresh_button"),
-                    ) {
-                        if (uiState.isRefreshing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Actualiser l'historique",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
 
-            // View Mode Toggle (Calendar / List)
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    FilterChip(
-                        selected = uiState.displayMode == HistoryDisplayMode.CALENDAR,
-                        onClick = { onDisplayModeChange(HistoryDisplayMode.CALENDAR) },
-                        label = { Text("Calendrier") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag("history_mode_calendar"),
-                    )
-                    FilterChip(
-                        selected = uiState.displayMode == HistoryDisplayMode.LIST,
-                        onClick = { onDisplayModeChange(HistoryDisplayMode.LIST) },
-                        label = { Text("Liste") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.List,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag("history_mode_list"),
-                    )
-                }
-            }
-
-            // Month Selector
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        IconButton(
-                            onClick = onPreviousMonth,
-                            modifier = Modifier.testTag("history_prev_month"),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                contentDescription = "Mois précédent",
-                            )
-                        }
-                        Text(
-                            text = BlainvilleTimeRules.formatMonthYearFr(uiState.selectedMonth),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        IconButton(
-                            onClick = onNextMonth,
-                            modifier = Modifier.testTag("history_next_month"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = "Mois suivant",
-                            )
-                        }
-                    }
-                }
-            }
+                            if (!uiState.isViewingDefaultMonth) {
+                                TextButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onJumpToToday()
+                                    },
+                                    modifier = Modifier.testTag("history_today_button"),
+                                ) {
+                                    Text(
+                                        text = "Aujourd'hui",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
 
-            // Monthly Summary Counts (Authorized / Partial / Prohibited)
-            item {
-                val authPalette = statusPaletteFor(ParkingStatus.AUTHORIZED_EVEN, isDark)
-                val partialPalette = statusPaletteFor(ParkingStatus.PARTIALLY_AUTHORIZED_EVEN, isDark)
-                val prohibitedPalette = statusPaletteFor(ParkingStatus.PROHIBITED, isDark)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    MonthStatPill(
-                        modifier = Modifier.weight(1f),
-                        count = uiState.summary.authorizedCount,
-                        label = "Autorisées",
-                        container = authPalette.container,
-                        content = authPalette.onContainer,
-                        accent = authPalette.accent,
-                    )
-                    MonthStatPill(
-                        modifier = Modifier.weight(1f),
-                        count = uiState.summary.partialCount,
-                        label = "Partielles",
-                        container = partialPalette.container,
-                        content = partialPalette.onContainer,
-                        accent = partialPalette.accent,
-                    )
-                    MonthStatPill(
-                        modifier = Modifier.weight(1f),
-                        count = uiState.summary.prohibitedCount,
-                        label = "Interdites",
-                        container = prohibitedPalette.container,
-                        content = prohibitedPalette.onContainer,
-                        accent = prohibitedPalette.accent,
-                    )
-                }
-            }
-
-            // Empty state when no records exist anywhere yet
-            if (uiState.allRecordsCount == 0) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_winter_street_art_1797954590077),
-                                contentDescription = "Illustration rue hivernale",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp)
-                                    .clip(RoundedCornerShape(16.dp)),
-                                contentScale = ContentScale.Crop,
-                            )
-                            Text(
-                                text = "Aucun historique local enregistré",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = "Actualisez les données pour récupérer le calendrier récapitulatif officiel publié par la Ville de Blainville.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                            Button(onClick = onRefresh) {
-                                Text("Actualiser maintenant")
+                            IconButton(
+                                onClick = {
+                                    if (!uiState.isRefreshing) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onRefresh()
+                                    }
+                                },
+                                enabled = !uiState.isRefreshing,
+                                modifier = Modifier.testTag("history_refresh_button"),
+                            ) {
+                                if (uiState.isRefreshing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Actualiser l'historique",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            } else if (uiState.displayMode == HistoryDisplayMode.CALENDAR) {
-                // Monthly Calendar Grid
+
+                // Segmented Control: Calendrier | Liste
                 item {
-                    MonthlyCalendarCard(
-                        yearMonth = uiState.selectedMonth,
-                        recordsByDate = uiState.monthRecordsByDate,
-                        selectedDate = uiState.selectedDate,
-                        isDark = isDark,
-                        onSelectDate = onSelectDate,
-                    )
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SegmentedButton(
+                            selected = uiState.displayMode == HistoryDisplayMode.CALENDAR,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onDisplayModeChange(HistoryDisplayMode.CALENDAR)
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            modifier = Modifier.testTag("history_mode_calendar"),
+                        ) {
+                            Text("Calendrier")
+                        }
+                        SegmentedButton(
+                            selected = uiState.displayMode == HistoryDisplayMode.LIST,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onDisplayModeChange(HistoryDisplayMode.LIST)
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.List,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            modifier = Modifier.testTag("history_mode_list"),
+                        ) {
+                            Text("Liste")
+                        }
+                    }
                 }
 
-                // Selected Day Detail Card
+                // Compact Month Navigation & French Plural Monthly Stats
                 item {
-                    uiState.selectedDate?.let { date ->
-                        SelectedDateDetailCard(
-                            date = date,
-                            record = uiState.selectedRecord,
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            IconButton(
+                                onClick = onPreviousMonth,
+                                modifier = Modifier.testTag("history_prev_month"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                    contentDescription = "Mois précédent",
+                                )
+                            }
+
+                            Text(
+                                text = BlainvilleTimeRules.formatMonthYearFr(uiState.selectedMonth),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.testTag("history_month_title"),
+                            )
+
+                            IconButton(
+                                onClick = onNextMonth,
+                                modifier = Modifier.testTag("history_next_month"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Mois suivant",
+                                )
+                            }
+                        }
+
+                        CompactMonthlyStatsBar(
+                            authorized = uiState.summary.authorizedCount,
+                            partial = uiState.summary.partialCount,
+                            prohibited = uiState.summary.prohibitedCount,
                             isDark = isDark,
                         )
                     }
                 }
-            } else {
-                // List View for Selected Month
-                if (uiState.monthRecordsList.isEmpty()) {
+
+                // Empty State
+                if (uiState.allRecordsCount == 0) {
                     item {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
-                            Text(
-                                text = "Aucune donnée municipale enregistrée pour ${BlainvilleTimeRules.formatMonthYearFr(uiState.selectedMonth)}.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp),
-                                textAlign = TextAlign.Center,
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "Aucun historique enregistré",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                FilledTonalButton(onClick = onRefresh) {
+                                    Text("Actualiser")
+                                }
+                            }
+                        }
+                    }
+                } else if (uiState.displayMode == HistoryDisplayMode.CALENDAR) {
+                    // Clean Tonal Monthly Calendar differentiating Today, Selected, and Upcoming night
+                    item {
+                        MinimalCalendarGrid(
+                            yearMonth = uiState.selectedMonth,
+                            recordsByDate = uiState.monthRecordsByDate,
+                            selectedDate = uiState.selectedDate,
+                            todayDate = uiState.todayDate,
+                            upcomingRestrictionDate = uiState.upcomingRestrictionDate,
+                            isDark = isDark,
+                            onSelectDate = { date ->
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectDate(date)
+                            },
+                        )
+                    }
+
+                    // Simplified Selected Date Row (tap to open full details sheet)
+                    item {
+                        uiState.selectedDate?.let { date ->
+                            SelectedDayCompactSummary(
+                                date = date,
+                                todayDate = uiState.todayDate,
+                                upcomingRestrictionDate = uiState.upcomingRestrictionDate,
+                                record = uiState.selectedRecord,
+                                isDark = isDark,
+                                onClick = { detailSheetTarget = date to uiState.selectedRecord },
                             )
                         }
                     }
                 } else {
-                    items(uiState.monthRecordsList, key = { it.dateIso }) { record ->
-                        HistoryRecordRowCard(
-                            record = record,
-                            isDark = isDark,
-                            onClick = {
-                                onSelectDate(record.toLocalDate())
-                                onDisplayModeChange(HistoryDisplayMode.CALENDAR)
-                            },
-                        )
+                    // Compact List View
+                    if (uiState.monthRecordsList.isEmpty()) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Text(
+                                    text = "Aucune donnée pour ce mois",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(24.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    uiState.monthRecordsList.forEachIndexed { index, record ->
+                                        CompactHistoryRow(
+                                            record = record,
+                                            isDark = isDark,
+                                            onClick = {
+                                                val d = record.toLocalDate()
+                                                onSelectDate(d)
+                                                detailSheetTarget = d to record
+                                            },
+                                        )
+                                        if (index < uiState.monthRecordsList.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
 
+/**
+ * Formats Canadian French plurals via Android R.plurals resources while guaranteeing fr-CA grammar
+ * (0 and 1 are singular, >= 2 are plural) even if the device system locale is set to English.
+ */
 @Composable
-private fun MonthStatPill(
-    count: Int,
-    label: String,
-    container: Color,
-    content: Color,
-    accent: Color,
-    modifier: Modifier = Modifier,
+fun frenchPluralString(@PluralsRes resId: Int, count: Int): String {
+    val resources = LocalContext.current.resources
+    val frenchQuantity = if (count <= 1) 1 else count
+    return resources.getQuantityString(resId, frenchQuantity, count)
+}
+
+@Composable
+private fun CompactMonthlyStatsBar(
+    authorized: Int,
+    partial: Int,
+    prohibited: Int,
+    isDark: Boolean,
 ) {
+    val authColor = statusPaletteFor(ParkingStatus.AUTHORIZED_EVEN, isDark).accent
+    val partialColor = statusPaletteFor(ParkingStatus.PARTIALLY_AUTHORIZED_EVEN, isDark).accent
+    val prohibColor = statusPaletteFor(ParkingStatus.PROHIBITED, isDark).accent
+
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = container,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = accent,
+            StatInlineChip(
+                dotColor = authColor,
+                text = frenchPluralString(R.plurals.history_stat_authorized, authorized),
+                testTag = "history_stat_authorized",
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = content,
+            StatInlineChip(
+                dotColor = partialColor,
+                text = frenchPluralString(R.plurals.history_stat_partial, partial),
+                testTag = "history_stat_partial",
+            )
+            StatInlineChip(
+                dotColor = prohibColor,
+                text = frenchPluralString(R.plurals.history_stat_prohibited, prohibited),
+                testTag = "history_stat_prohibited",
             )
         }
     }
 }
 
 @Composable
-private fun MonthlyCalendarCard(
+private fun StatInlineChip(
+    dotColor: Color,
+    text: String,
+    testTag: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.testTag(testTag),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MinimalCalendarGrid(
     yearMonth: YearMonth,
     recordsByDate: Map<LocalDate, ParkingRecordEntity>,
     selectedDate: LocalDate?,
+    todayDate: LocalDate,
+    upcomingRestrictionDate: LocalDate,
     isDark: Boolean,
     onSelectDate: (LocalDate) -> Unit,
 ) {
     val weekHeaders = listOf("L", "M", "M", "J", "V", "S", "D")
     val firstDay = yearMonth.atDay(1)
-    val leadingBlanks = firstDay.dayOfWeek.value - 1 // Monday = 1 -> 0 blanks
+    val leadingBlanks = firstDay.dayOfWeek.value - 1
     val totalDays = yearMonth.lengthOfMonth()
     val totalCells = ((leadingBlanks + totalDays + 6) / 7) * 7
 
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 weekHeaders.forEach { day ->
@@ -405,6 +507,8 @@ private fun MonthlyCalendarCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(2.dp))
+
             for (rowIndex in 0 until (totalCells / 7)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -417,23 +521,50 @@ private fun MonthlyCalendarCard(
                             val date = yearMonth.atDay(dayNumber)
                             val record = recordsByDate[date]
                             val isSelected = date == selectedDate
-                            val status = record?.toParkingStatus()
-                            val palette = status?.let { statusPaletteFor(it, isDark) }
+                            val isToday = date == todayDate
+                            val isUpcomingNight = date == upcomingRestrictionDate && date != todayDate
+                            val status = record?.toParkingStatus()?.takeIf { it.isConfirmedOfficial }
+                            val dotColor = status?.let { statusPaletteFor(it, isDark).accent }
+
+                            val cellShape = RoundedCornerShape(14.dp)
+                            val cellBorder = when {
+                                isToday -> BorderStroke(
+                                    width = 1.5.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                    },
+                                )
+                                isUpcomingNight && !isSelected -> BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                )
+                                else -> null
+                            }
 
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
                                     .height(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(cellShape)
                                     .background(
                                         when {
                                             isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                            palette != null -> palette.container.copy(alpha = 0.65f)
+                                            isUpcomingNight -> MaterialTheme.colorScheme.surfaceContainerHigh
                                             else -> Color.Transparent
                                         },
                                     )
-                                    .clickable { onSelectDate(date) },
+                                    .then(
+                                        if (cellBorder != null) {
+                                            Modifier.border(cellBorder, cellShape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .clickable { onSelectDate(date) }
+                                    .testTag("calendar_day_$date"),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
@@ -443,20 +574,24 @@ private fun MonthlyCalendarCard(
                                     Text(
                                         text = dayNumber.toString(),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected || record != null) FontWeight.Bold else FontWeight.Normal,
+                                        fontWeight = if (isSelected || isToday || record != null) {
+                                            FontWeight.SemiBold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
                                         color = when {
                                             isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                            palette != null -> palette.onContainer
+                                            isToday -> MaterialTheme.colorScheme.primary
                                             else -> MaterialTheme.colorScheme.onSurface
                                         },
                                     )
-                                    if (palette != null && status != null) {
+                                    if (dotColor != null) {
                                         Box(
                                             modifier = Modifier
-                                                .padding(top = 2.dp)
-                                                .size(7.dp)
+                                                .padding(top = 3.dp)
+                                                .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(palette.accent),
+                                                .background(dotColor),
                                         )
                                     } else {
                                         Spacer(modifier = Modifier.height(9.dp))
@@ -474,103 +609,75 @@ private fun MonthlyCalendarCard(
 }
 
 @Composable
-private fun SelectedDateDetailCard(
+private fun SelectedDayCompactSummary(
     date: LocalDate,
+    todayDate: LocalDate,
+    upcomingRestrictionDate: LocalDate,
     record: ParkingRecordEntity?,
     isDark: Boolean,
+    onClick: () -> Unit,
 ) {
-    val status = record?.toParkingStatus()
+    val status = record?.toParkingStatus()?.takeIf { it.isConfirmedOfficial }
     val palette = status?.let { statusPaletteFor(it, isDark) }
+    val contextSuffix = when {
+        date == upcomingRestrictionDate && date != todayDate -> " · Prochaine nuit"
+        date == todayDate -> " · Aujourd'hui"
+        else -> ""
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
             .testTag("history_selected_date_card"),
         shape = RoundedCornerShape(22.dp),
         color = palette?.container ?: MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, palette?.border ?: MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = BlainvilleTimeRules.formatFullDateFr(date),
+                    text = "${BlainvilleTimeRules.formatFullDateFr(date)}$contextSuffix",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette?.onContainer ?: MaterialTheme.colorScheme.onSurface,
-                )
-                if (status != null && palette != null) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = palette.badgeContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = statusIconFor(status),
-                                contentDescription = null,
-                                tint = palette.onBadge,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = statusBadgeShortText(status),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.onBadge,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (record != null && status != null) {
-                Text(
-                    text = "Nuit ${BlainvilleTimeRules.formatNightRangeFr(date)} (minuit à 7 h)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = (palette?.onContainer ?: MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.8f),
-                )
-                Text(
-                    text = status.streetSideHeadline,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = palette?.onContainer ?: MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Mention officielle : « ${record.rawStatusText} »",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette?.onContainer ?: MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Enregistré le ${BlainvilleTimeRules.formatEpochDateTimeFr(record.updatedAtEpochMillis)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = (palette?.onContainer ?: MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.72f),
-                )
-            } else {
-                val inSeason = BlainvilleTimeRules.isRestrictionDateInWinterSeason(date)
-                Text(
-                    text = if (inSeason) {
-                        "Aucune donnée municipale enregistrée pour cette nuit."
+                    text = if (status != null) {
+                        statusSelectedDaySummary(status)
+                    } else if (date.isAfter(todayDate)) {
+                        "Non confirmé"
                     } else {
-                        "Cette date se situe hors de la saison hivernale (15 novembre au 21 mars)."
+                        "Aucune donnée enregistrée"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = (palette?.onContainer ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                        .copy(alpha = 0.85f),
                 )
             }
+
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Voir les détails",
+                tint = (palette?.onContainer ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                    .copy(alpha = 0.65f),
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun HistoryRecordRowCard(
+private fun CompactHistoryRow(
     record: ParkingRecordEntity,
     isDark: Boolean,
     onClick: () -> Unit,
@@ -579,65 +686,128 @@ private fun HistoryRecordRowCard(
     val status = record.toParkingStatus()
     val palette = statusPaletteFor(status, isDark)
 
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .testTag("history_row_${record.dateIso}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        Icon(
+            imageVector = statusIconFor(status),
+            contentDescription = status.displayTitle,
+            tint = palette.accent,
+            modifier = Modifier.size(22.dp),
+        )
+
+        Text(
+            text = BlainvilleTimeRules.formatDayMonthFr(date),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Text(
+            text = statusCompactHistoryLabel(status),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (status.isProhibited || status.isPartiallyAuthorized) {
+                palette.accent
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistoryDetailBottomSheet(
+    date: LocalDate,
+    record: ParkingRecordEntity?,
+    isDark: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val status = record?.toParkingStatus()?.takeIf { it.isConfirmedOfficial }
+    val palette = status?.let { statusPaletteFor(it, isDark) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(palette.container),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = statusIconFor(status),
-                    contentDescription = status.displayTitle,
-                    tint = palette.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = BlainvilleTimeRules.formatFullDateFr(date),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Text(
+                text = "Nuit ${BlainvilleTimeRules.formatNightRangeFr(date)} · Minuit à 7\u00A0h",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (record != null && status != null && palette != null) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.container,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = statusIconFor(status),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = statusSelectedDaySummary(status),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.onContainer,
+                            )
+                            Text(
+                                text = "« ${record.rawStatusText} »",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onContainer.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+                }
+
                 Text(
-                    text = BlainvilleTimeRules.formatFullDateFr(date),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = status.streetSideHeadline,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.accent,
-                )
-                Text(
-                    text = record.rawStatusText,
+                    text = "Enregistré le ${BlainvilleTimeRules.formatEpochDateTimeFr(record.updatedAtEpochMillis)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = palette.badgeContainer,
-            ) {
+            } else {
                 Text(
-                    text = statusBadgeShortText(status),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.onBadge,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    text = "Aucun statut officiel enregistré pour cette date.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

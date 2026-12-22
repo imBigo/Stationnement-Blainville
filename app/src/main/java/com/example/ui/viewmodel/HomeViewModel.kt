@@ -6,13 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.repository.ParkingRepository
 import com.example.domain.BlainvilleTimeRules
-import com.example.domain.ParkingStatus
 import com.example.domain.ResolvedParkingState
 import com.example.domain.UserPreferences
+import com.example.notifications.BarkDeliveryManager
 import com.example.notifications.NotificationDecision
 import com.example.notifications.NotificationDecisionEngine
 import com.example.notifications.ParkingNotificationManager
 import com.example.worker.WorkScheduler
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,8 @@ data class HomeUiState(
     val resolvedState: ResolvedParkingState? = null,
     val preferences: UserPreferences = UserPreferences(),
     val isRefreshing: Boolean = false,
+    val lastRefreshFailed: Boolean = false,
+    val lastRefreshWasOffline: Boolean = false,
     val statusBannerMessage: String? = null,
 )
 
@@ -31,12 +34,14 @@ class HomeViewModel(
     private val preferencesRepository: com.example.data.local.PreferencesRepository,
     private val workScheduler: WorkScheduler,
     private val notificationManager: ParkingNotificationManager,
+    private val barkDeliveryManager: BarkDeliveryManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var didInitialCatchUpCheck = false
+    private var activeRefreshJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -47,7 +52,13 @@ class HomeViewModel(
         viewModelScope.launch {
             repository.allHistoryFlow.collect {
                 val resolved = repository.resolveCurrentState()
-                _uiState.update { it.copy(resolvedState = resolved) }
+                _uiState.update { current ->
+                    current.copy(
+                        resolvedState = resolved.copy(
+                            isConnectionFailure = current.lastRefreshWasOffline && !resolved.status.isConfirmedOfficial,
+                        ),
+                    )
+                }
             }
         }
         performInitialLoadAndCatchUp()
@@ -77,43 +88,86 @@ class HomeViewModel(
     }
 
     fun refreshNow(source: String = "MANUAL") {
-        if (_uiState.value.isRefreshing) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true, statusBannerMessage = null) }
+        // Prevent multiple simultaneous refresh requests
+        if (_uiState.value.isRefreshing || activeRefreshJob?.isActive == true) return
+        activeRefreshJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRefreshing = true,
+                    statusBannerMessage = null,
+                )
+            }
             try {
+                val now = BlainvilleTimeRules.nowBlainville()
                 val outcome = repository.refreshFromOfficialSource(
                     source = source,
                     forceNetwork = true,
+                    now = now,
                 )
                 val resolved = outcome.resolvedState
+                val refreshFailed = !outcome.networkSucceeded
                 val banner = when {
-                    !outcome.networkSucceeded -> outcome.errorMessage
-                    outcome.confirmedForTargetNight -> null
-                    outcome.errorMessage != null -> outcome.errorMessage
+                    !outcome.networkSucceeded -> {
+                        if (resolved.isConnectionFailure) {
+                            "Connexion indisponible"
+                        } else {
+                            "Actualisation impossible"
+                        }
+                    }
                     else -> null
                 }
 
-                if (source == "CATCH_UP" && outcome.confirmedForTargetNight && resolved.status.isConfirmedOfficial) {
-                    workScheduler.cancelRetriesAndFallback()
+                if (outcome.confirmedForTargetNight && resolved.status.isConfirmedOfficial) {
                     val latestPrefs = repository.getPreferences()
-                    val decision = NotificationDecisionEngine.evaluateStatusNotification(
-                        targetDate = resolved.targetDate,
-                        status = resolved.status,
-                        preferences = latestPrefs,
-                    )
-                    if (decision == NotificationDecision.SEND_STATUS) {
-                        val posted = notificationManager.showStatusNotification(
+                    if (source == "CATCH_UP") {
+                        workScheduler.cancelRetriesAndFallback()
+                        val isStatusChange = latestPrefs.lastNotifiedDateIso == resolved.targetDate.toString() &&
+                            latestPrefs.lastNotifiedStatus != null &&
+                            latestPrefs.lastNotifiedStatus != resolved.status.name
+                        val decision = NotificationDecisionEngine.evaluateStatusNotification(
                             targetDate = resolved.targetDate,
                             status = resolved.status,
+                            preferences = latestPrefs,
                         )
-                        if (posted) {
-                            preferencesRepository.recordNotificationSent(resolved.targetDate, resolved.status)
-                            repository.log(
-                                "INFO",
-                                "CATCH_UP",
-                                "Vérification de rattrapage réussie et notification envoyée pour ${resolved.targetDate} (${resolved.status.officialCodeLabel}).",
+                        if (decision == NotificationDecision.SEND_STATUS) {
+                            val posted = notificationManager.showStatusNotification(
+                                targetDate = resolved.targetDate,
+                                status = resolved.status,
+                                isUpdate = isStatusChange,
                             )
+                            if (posted) {
+                                preferencesRepository.recordNotificationSent(resolved.targetDate, resolved.status)
+                                repository.log(
+                                    "INFO",
+                                    "CATCH_UP",
+                                    "Vérification de rattrapage réussie et notification envoyée pour ${resolved.targetDate} (${resolved.status.officialCodeLabel}).",
+                                )
+                            }
                         }
+                    }
+
+                    // Independent remote iPhone (Bark) delivery with atomic Room duplicate & expiry protection
+                    try {
+                        val barkReport = barkDeliveryManager.deliverStatusToEnabledRecipients(
+                            targetDate = resolved.targetDate,
+                            status = resolved.status,
+                            now = now,
+                        )
+                        if (barkReport.hasRetryableFailures) {
+                            workScheduler.scheduleBarkStatusRetry(
+                                targetRestrictionDate = resolved.targetDate,
+                                status = resolved.status,
+                                now = now,
+                            )
+                        } else if (barkReport.outcomes.isNotEmpty()) {
+                            workScheduler.cancelBarkRetries()
+                        }
+                    } catch (e: Exception) {
+                        repository.log(
+                            "WARN",
+                            "BARK",
+                            "Erreur isolée lors de l'envoi distant ($source) : ${e.javaClass.simpleName}",
+                        )
                     }
                 }
 
@@ -121,14 +175,19 @@ class HomeViewModel(
                     it.copy(
                         resolvedState = resolved,
                         isRefreshing = false,
+                        lastRefreshFailed = refreshFailed,
+                        lastRefreshWasOffline = refreshFailed && resolved.isConnectionFailure,
                         statusBannerMessage = banner,
                     )
                 }
             } catch (e: Exception) {
+                repository.log("ERROR", source, "Exception actualisation : ${e.javaClass.simpleName}: ${e.message}")
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
-                        statusBannerMessage = "Erreur lors de l'actualisation : ${e.message}",
+                        lastRefreshFailed = true,
+                        lastRefreshWasOffline = false,
+                        statusBannerMessage = "Actualisation impossible",
                     )
                 }
             }
@@ -145,6 +204,7 @@ class HomeViewModel(
                         preferencesRepository = container.preferencesRepository,
                         workScheduler = container.workScheduler,
                         notificationManager = container.notificationManager,
+                        barkDeliveryManager = container.barkDeliveryManager,
                     ) as T
                 }
             }

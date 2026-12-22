@@ -30,7 +30,8 @@ class BootAndTimeReceiver : BroadcastReceiver() {
                 val app = context.applicationContext as? StationnementApplication ?: return@launch
                 val container = app.container
                 val prefs = container.preferencesRepository.getPreferences()
-                if (prefs.notificationsEnabled) {
+                val barkSettings = container.barkRecipientRepository.getSettings()
+                if (prefs.notificationsEnabled || barkSettings.remoteNotificationsEnabled) {
                     container.workScheduler.scheduleNextDailyCheck()
                 }
                 container.parkingRepository.log(

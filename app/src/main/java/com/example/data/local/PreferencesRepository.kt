@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.network.GitHubReleaseInfo
+import com.example.data.network.GitHubUpdateClient
 import com.example.domain.AppThemeMode
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.NotificationFilterMode
@@ -32,6 +34,8 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val rawMinute = prefs[KEY_DAILY_CHECK_MINUTE] ?: BlainvilleTimeRules.DEFAULT_CHECK_MINUTE
         val clamped = BlainvilleTimeRules.clampCheckTime(rawHour, rawMinute)
 
+        val effectiveRepo = GitHubUpdateClient.resolveEffectiveRepoSlug(prefs[KEY_GITHUB_REPO_SLUG])
+
         UserPreferences(
             notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: true,
             dailyCheckHour = clamped.hour,
@@ -46,10 +50,35 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastSuccessfulFetchEpochMillis = prefs[KEY_LAST_SUCCESS_FETCH],
             nextScheduledRunEpochMillis = prefs[KEY_NEXT_SCHEDULED_RUN],
             lastErrorMessage = prefs[KEY_LAST_ERROR],
+            githubRepoSlug = effectiveRepo,
+            autoUpdateChecksEnabled = prefs[KEY_AUTO_UPDATE_CHECKS_ENABLED] ?: true,
+            lastUpdateCheckEpochMillis = prefs[KEY_LAST_UPDATE_CHECK_EPOCH],
+            lastNotifiedUpdateTag = prefs[KEY_LAST_NOTIFIED_UPDATE_TAG],
+            cachedLatestReleaseTag = prefs[KEY_CACHED_RELEASE_TAG],
+            cachedLatestReleaseName = prefs[KEY_CACHED_RELEASE_NAME],
+            cachedLatestReleaseNotes = prefs[KEY_CACHED_RELEASE_NOTES],
+            cachedLatestReleasePageUrl = prefs[KEY_CACHED_RELEASE_PAGE_URL],
+            cachedLatestApkDownloadUrl = prefs[KEY_CACHED_APK_DOWNLOAD_URL],
+            cachedLatestApkAssetName = prefs[KEY_CACHED_APK_ASSET_NAME],
+            cachedLatestPublishedAtIso = prefs[KEY_CACHED_RELEASE_PUBLISHED_AT],
         )
     }
 
     suspend fun getPreferences(): UserPreferences = preferencesFlow.first()
+
+    /**
+     * Migrates missing, blank, invalid, or placeholder GitHub repo preferences to the official
+     * default repository without resetting valid custom repositories or other settings.
+     */
+    suspend fun migrateGithubRepoIfNeeded() {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_GITHUB_REPO_SLUG]
+            val resolved = GitHubUpdateClient.resolveEffectiveRepoSlug(current)
+            if (current != resolved) {
+                prefs[KEY_GITHUB_REPO_SLUG] = resolved
+            }
+        }
+    }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { it[KEY_NOTIFICATIONS_ENABLED] = enabled }
@@ -73,6 +102,58 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         dataStore.edit { it[KEY_THEME_MODE] = mode.name }
+    }
+
+    suspend fun setGithubRepoSlug(repoSlug: String) {
+        val resolved = GitHubUpdateClient.resolveEffectiveRepoSlug(repoSlug)
+        dataStore.edit {
+            it[KEY_GITHUB_REPO_SLUG] = resolved
+            // Clear cached release metadata when switching repository source
+            it.remove(KEY_CACHED_RELEASE_TAG)
+            it.remove(KEY_CACHED_RELEASE_NAME)
+            it.remove(KEY_CACHED_RELEASE_NOTES)
+            it.remove(KEY_CACHED_RELEASE_PAGE_URL)
+            it.remove(KEY_CACHED_APK_DOWNLOAD_URL)
+            it.remove(KEY_CACHED_APK_ASSET_NAME)
+            it.remove(KEY_CACHED_RELEASE_PUBLISHED_AT)
+        }
+    }
+
+    suspend fun resetGithubRepoToDefault() {
+        setGithubRepoSlug(GitHubUpdateClient.DEFAULT_REPO_SLUG)
+    }
+
+    suspend fun setAutoUpdateChecksEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_AUTO_UPDATE_CHECKS_ENABLED] = enabled }
+    }
+
+    suspend fun recordUpdateCheckSuccess(release: GitHubReleaseInfo, checkedAtEpochMillis: Long) {
+        dataStore.edit {
+            it[KEY_LAST_UPDATE_CHECK_EPOCH] = checkedAtEpochMillis
+            it[KEY_CACHED_RELEASE_TAG] = release.tagName
+            it[KEY_CACHED_RELEASE_NAME] = release.releaseName
+            it[KEY_CACHED_RELEASE_NOTES] = release.fullReleaseNotes
+            it[KEY_CACHED_RELEASE_PAGE_URL] = release.releasePageUrl
+            if (release.apkDownloadUrl != null) {
+                it[KEY_CACHED_APK_DOWNLOAD_URL] = release.apkDownloadUrl
+            } else {
+                it.remove(KEY_CACHED_APK_DOWNLOAD_URL)
+            }
+            if (release.apkAssetName != null) {
+                it[KEY_CACHED_APK_ASSET_NAME] = release.apkAssetName
+            } else {
+                it.remove(KEY_CACHED_APK_ASSET_NAME)
+            }
+            if (release.publishedAtIso != null) {
+                it[KEY_CACHED_RELEASE_PUBLISHED_AT] = release.publishedAtIso
+            } else {
+                it.remove(KEY_CACHED_RELEASE_PUBLISHED_AT)
+            }
+        }
+    }
+
+    suspend fun recordUpdateNotificationSent(tagName: String) {
+        dataStore.edit { it[KEY_LAST_NOTIFIED_UPDATE_TAG] = tagName }
     }
 
     suspend fun recordNotificationSent(targetDate: LocalDate, status: ParkingStatus) {
@@ -99,8 +180,8 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun recordFetchError(errorMessage: String) {
-        dataStore.edit { it[KEY_LAST_ERROR] = errorMessage }
+    suspend fun recordFetchError(message: String) {
+        dataStore.edit { it[KEY_LAST_ERROR] = message }
     }
 
     suspend fun recordNextScheduledRun(epochMillis: Long?) {
@@ -117,15 +198,26 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         private val KEY_DAILY_CHECK_HOUR = intPreferencesKey("daily_check_hour")
         private val KEY_DAILY_CHECK_MINUTE = intPreferencesKey("daily_check_minute")
-        private val KEY_NOTIFICATION_FILTER = stringPreferencesKey("notification_filter")
+        private val KEY_NOTIFICATION_FILTER = stringPreferencesKey("notification_filter_mode")
         private val KEY_FAILURE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("failure_notifications_enabled")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
-        private val KEY_LAST_NOTIFIED_DATE = stringPreferencesKey("last_notified_date")
+        private val KEY_LAST_NOTIFIED_DATE = stringPreferencesKey("last_notified_date_iso")
         private val KEY_LAST_NOTIFIED_STATUS = stringPreferencesKey("last_notified_status")
-        private val KEY_LAST_FALLBACK_NOTIFIED_DATE = stringPreferencesKey("last_fallback_notified_date")
-        private val KEY_LAST_BG_RUN = longPreferencesKey("last_bg_run")
-        private val KEY_LAST_SUCCESS_FETCH = longPreferencesKey("last_success_fetch")
-        private val KEY_NEXT_SCHEDULED_RUN = longPreferencesKey("next_scheduled_run")
-        private val KEY_LAST_ERROR = stringPreferencesKey("last_error")
+        private val KEY_LAST_FALLBACK_NOTIFIED_DATE = stringPreferencesKey("last_fallback_notified_date_iso")
+        private val KEY_LAST_BG_RUN = longPreferencesKey("last_background_run_epoch")
+        private val KEY_LAST_SUCCESS_FETCH = longPreferencesKey("last_successful_fetch_epoch")
+        private val KEY_NEXT_SCHEDULED_RUN = longPreferencesKey("next_scheduled_run_epoch")
+        private val KEY_LAST_ERROR = stringPreferencesKey("last_error_message")
+        private val KEY_GITHUB_REPO_SLUG = stringPreferencesKey("github_repo_slug")
+        private val KEY_AUTO_UPDATE_CHECKS_ENABLED = booleanPreferencesKey("auto_update_checks_enabled")
+        private val KEY_LAST_UPDATE_CHECK_EPOCH = longPreferencesKey("last_update_check_epoch")
+        private val KEY_LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        private val KEY_CACHED_RELEASE_TAG = stringPreferencesKey("cached_release_tag")
+        private val KEY_CACHED_RELEASE_NAME = stringPreferencesKey("cached_release_name")
+        private val KEY_CACHED_RELEASE_NOTES = stringPreferencesKey("cached_release_notes")
+        private val KEY_CACHED_RELEASE_PAGE_URL = stringPreferencesKey("cached_release_page_url")
+        private val KEY_CACHED_APK_DOWNLOAD_URL = stringPreferencesKey("cached_apk_download_url")
+        private val KEY_CACHED_APK_ASSET_NAME = stringPreferencesKey("cached_apk_asset_name")
+        private val KEY_CACHED_RELEASE_PUBLISHED_AT = stringPreferencesKey("cached_release_published_at")
     }
 }

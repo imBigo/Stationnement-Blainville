@@ -65,6 +65,26 @@ class FallbackReminderWorker(
             repository.log("INFO", "FALLBACK", "Rappel local ignoré pour $targetDate ($decision).")
         }
 
+        // Optional remote failure warnings via Bark (completely isolated from local fallback)
+        val barkSettings = container.barkRecipientRepository.getSettings()
+        if (!hasConfirmed && barkSettings.remoteNotificationsEnabled && barkSettings.remoteFailureWarningsEnabled) {
+            try {
+                val report = container.barkDeliveryManager.deliverFailureWarningToEnabledRecipients(
+                    targetDate = targetDate,
+                    now = now,
+                )
+                if (report.hasRetryableFailures) {
+                    container.workScheduler.scheduleBarkFallbackRetry(targetDate, now)
+                }
+            } catch (e: Exception) {
+                repository.log(
+                    "WARN",
+                    "BARK",
+                    "Erreur isolée lors de l'avertissement d'échec distant : ${e.javaClass.simpleName}",
+                )
+            }
+        }
+
         container.updateAllWidgets()
         return Result.success()
     }

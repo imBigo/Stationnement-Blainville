@@ -18,6 +18,7 @@ sealed interface FetchHtmlResult {
         val userMessageFr: String,
         val technicalDetail: String,
         val cause: Throwable? = null,
+        val isConnectionFailure: Boolean = false,
     ) : FetchHtmlResult
 }
 
@@ -33,7 +34,7 @@ class BlainvilleWebClient(
     override suspend fun fetchOvernightParkingHtml(): FetchHtmlResult = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(targetUrl)
-            .header("User-Agent", "StationnementBlainvilleAndroid/1.0 (+https://blainville.ca)")
+            .header("User-Agent", "StationnementBlainvilleAndroid/2.0 (+https://blainville.ca)")
             .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "fr-CA,fr;q=0.9,en;q=0.5")
             .header("Cache-Control", "no-cache")
@@ -45,15 +46,17 @@ class BlainvilleWebClient(
                 val code = response.code
                 if (!response.isSuccessful) {
                     return@withContext FetchHtmlResult.Failure(
-                        userMessageFr = "Le site municipal a retourné une erreur HTTP $code.",
+                        userMessageFr = "Le site municipal est temporairement inaccessible.",
                         technicalDetail = "HTTP $code ${response.message}",
+                        isConnectionFailure = false,
                     )
                 }
                 val body = response.body?.string().orEmpty()
                 if (body.isBlank()) {
                     return@withContext FetchHtmlResult.Failure(
-                        userMessageFr = "La réponse du site municipal est vide.",
+                        userMessageFr = "Le site municipal n'a retourné aucune donnée.",
                         technicalDetail = "Empty HTTP body (HTTP $code)",
+                        isConnectionFailure = false,
                     )
                 }
                 FetchHtmlResult.Success(
@@ -64,15 +67,17 @@ class BlainvilleWebClient(
             }
         } catch (e: IOException) {
             FetchHtmlResult.Failure(
-                userMessageFr = "Impossible de joindre le site de la Ville. Vérifiez votre connexion Internet.",
+                userMessageFr = "Connexion indisponible. Vérifiez votre accès Internet.",
                 technicalDetail = "${e.javaClass.simpleName}: ${e.message}",
                 cause = e,
+                isConnectionFailure = true,
             )
         } catch (e: Exception) {
             FetchHtmlResult.Failure(
-                userMessageFr = "Erreur inattendue lors de la récupération des données municipales.",
+                userMessageFr = "Impossible de vérifier le site municipal pour le moment.",
                 technicalDetail = "${e.javaClass.simpleName}: ${e.message}",
                 cause = e,
+                isConnectionFailure = false,
             )
         }
     }

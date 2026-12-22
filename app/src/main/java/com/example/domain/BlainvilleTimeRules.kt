@@ -155,6 +155,36 @@ object BlainvilleTimeRules {
     }
 
     /**
+     * Resolves the most relevant calendar date to select when opening the History screen,
+     * respecting America/Toronto timezone and December-to-January transitions:
+     * - During active night (00:00–06:59, e.g., Dec 23 at 02:00): selects the current restriction date (Dec 23).
+     * - During evening publication window (>= 17:00, e.g., Dec 22 at 18:15): selects the upcoming
+     *   restriction date (Dec 23) if its official status is available; otherwise falls back to today (Dec 22).
+     * - During daytime before publication (07:00–16:59) or off-season: selects today's date.
+     */
+    fun resolveDefaultHistoryDate(
+        now: ZonedDateTime,
+        confirmedDates: Set<LocalDate>,
+    ): LocalDate {
+        val localNow = now.withZoneSameInstant(BLAINVILLE_ZONE)
+        val today = localNow.toLocalDate()
+        val nightContext = resolveNightContext(localNow)
+        return when (nightContext.phase) {
+            NightPhase.ACTIVE_NIGHT -> nightContext.targetRestrictionDate
+            NightPhase.EVENING_PUBLISHED_WINDOW -> {
+                if (nightContext.targetRestrictionDate in confirmedDates) {
+                    nightContext.targetRestrictionDate
+                } else {
+                    today
+                }
+            }
+            NightPhase.POST_WINDOW_WAITING_PUBLICATION,
+            NightPhase.OFF_SEASON,
+            -> today
+        }
+    }
+
+    /**
      * Clamps the user-configured daily check time so it is never earlier than 17:00.
      */
     fun clampCheckTime(hour: Int, minute: Int): LocalTime {
@@ -237,6 +267,23 @@ object BlainvilleTimeRules {
     fun fallbackReminderTime(targetRestrictionDate: LocalDate): ZonedDateTime {
         val checkDate = targetRestrictionDate.minusDays(1)
         return ZonedDateTime.of(checkDate, FALLBACK_REMINDER_TIME, BLAINVILLE_ZONE)
+    }
+
+    /**
+     * Returns true once the 00:00–07:00 overnight parking restriction window for [targetRestrictionDate]
+     * has already ended (>= 07:00 America/Toronto on [targetRestrictionDate]).
+     * Expired parking notifications must never be retried or sent.
+     */
+    fun isRestrictionDateExpired(
+        targetRestrictionDate: LocalDate,
+        now: ZonedDateTime = nowBlainville(),
+    ): Boolean {
+        val expirationInstant = ZonedDateTime.of(
+            targetRestrictionDate,
+            RESTRICTION_END_TIME,
+            BLAINVILLE_ZONE,
+        )
+        return !now.withZoneSameInstant(BLAINVILLE_ZONE).isBefore(expirationInstant)
     }
 
     /**
@@ -345,8 +392,18 @@ object BlainvilleTimeRules {
         }
     }
 
+    fun formatDayMonthFr(date: LocalDate): String {
+        val month = MONTH_NAMES_FR[date.month] ?: ""
+        return "${formatDayOrdinalFr(date.dayOfMonth)}\u00A0$month"
+    }
+
+    fun formatDayShortMonthFr(date: LocalDate): String {
+        val month = MONTH_SHORT_FR[date.month] ?: ""
+        return "${formatDayOrdinalFr(date.dayOfMonth)}\u00A0$month"
+    }
+
     fun formatTime24h(hour: Int, minute: Int): String =
-        String.format(LOCALE_FR_CA, "%02d h %02d", hour, minute)
+        String.format(LOCALE_FR_CA, "%02d\u00A0h\u00A0%02d", hour, minute)
 
     fun formatTime24h(zonedDateTime: ZonedDateTime): String {
         val local = zonedDateTime.withZoneSameInstant(BLAINVILLE_ZONE)
@@ -358,9 +415,25 @@ object BlainvilleTimeRules {
         return formatTime24h(local.hour, local.minute)
     }
 
+    fun formatEpochRelativeFr(
+        epochMillis: Long,
+        now: ZonedDateTime = nowBlainville(),
+    ): String {
+        val local = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
+        val today = now.withZoneSameInstant(BLAINVILLE_ZONE).toLocalDate()
+        val targetDate = local.toLocalDate()
+        val time = formatTime24h(local.hour, local.minute)
+        return when (targetDate) {
+            today -> "à\u00A0$time"
+            today.plusDays(1) -> "demain à\u00A0$time"
+            today.minusDays(1) -> "hier à\u00A0$time"
+            else -> "le\u00A0${formatDayShortMonthFr(targetDate)} à\u00A0$time"
+        }
+    }
+
     fun formatEpochDateTimeFr(epochMillis: Long): String {
         val local = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
-        return "${formatFullDateFr(local.toLocalDate())} à ${formatTime24h(local.hour, local.minute)}"
+        return "${formatFullDateFr(local.toLocalDate())} à\u00A0${formatTime24h(local.hour, local.minute)}"
     }
 
     fun formatLogTimestampFr(epochMillis: Long): String {

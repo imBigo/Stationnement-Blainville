@@ -19,6 +19,9 @@ android {
     versionCode = 2
     versionName = "2.0"
 
+    buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"imBigo/Stationnement-Blainville\"")
+    buildConfigField("String", "EXPECTED_APK_FILENAME", "\"Stationnement-Blainville.apk\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZonedDateTime
 
 enum class HistoryDisplayMode {
     CALENDAR,
@@ -31,6 +32,11 @@ data class MonthlySummaryStats(
 data class HistoryUiState(
     val selectedMonth: YearMonth = YearMonth.from(BlainvilleTimeRules.nowBlainville().toLocalDate()),
     val selectedDate: LocalDate? = BlainvilleTimeRules.nowBlainville().toLocalDate(),
+    val todayDate: LocalDate = BlainvilleTimeRules.nowBlainville().toLocalDate(),
+    val upcomingRestrictionDate: LocalDate = BlainvilleTimeRules.resolveNightContext(
+        BlainvilleTimeRules.nowBlainville(),
+    ).targetRestrictionDate,
+    val isViewingDefaultMonth: Boolean = true,
     val displayMode: HistoryDisplayMode = HistoryDisplayMode.CALENDAR,
     val monthRecordsByDate: Map<LocalDate, ParkingRecordEntity> = emptyMap(),
     val monthRecordsList: List<ParkingRecordEntity> = emptyList(),
@@ -42,31 +48,59 @@ data class HistoryUiState(
         get() = selectedDate?.let { monthRecordsByDate[it] }
 }
 
+private data class HistorySelectionState(
+    val selectedMonth: YearMonth? = null,
+    val selectedDate: LocalDate? = null,
+    val hasManualSelection: Boolean = false,
+)
+
 class HistoryViewModel(
     private val repository: ParkingRepository,
+    private val nowProvider: () -> ZonedDateTime = { BlainvilleTimeRules.nowBlainville() },
 ) : ViewModel() {
 
-    private val selectedMonthFlow = MutableStateFlow(
-        YearMonth.from(BlainvilleTimeRules.nowBlainville().toLocalDate()),
-    )
-    private val selectedDateFlow = MutableStateFlow<LocalDate?>(
-        BlainvilleTimeRules.nowBlainville().toLocalDate(),
-    )
+    private val selectionFlow = MutableStateFlow(HistorySelectionState())
     private val displayModeFlow = MutableStateFlow(HistoryDisplayMode.CALENDAR)
     private val isRefreshingFlow = MutableStateFlow(false)
 
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.allHistoryFlow,
-        selectedMonthFlow,
-        selectedDateFlow,
+        selectionFlow,
         displayModeFlow,
         isRefreshingFlow,
-    ) { allRecords, month, selectedDate, mode, refreshing ->
-        val start = month.atDay(1)
-        val end = month.atEndOfMonth()
-        val inMonth = allRecords.filter { entity ->
+    ) { allRecords, selection, mode, refreshing ->
+        val now = nowProvider().withZoneSameInstant(BlainvilleTimeRules.BLAINVILLE_ZONE)
+        val today = now.toLocalDate()
+        val nightContext = BlainvilleTimeRules.resolveNightContext(now)
+        val upcomingDate = nightContext.targetRestrictionDate
+
+        // Single source of truth: only officially confirmed records are shown/counted;
+        // future dates without confirmed status are never treated as authorized.
+        val confirmedRecords = allRecords.filter { entity ->
             val date = runCatching { entity.toLocalDate() }.getOrNull()
-            date != null && !date.isBefore(start) && !date.isAfter(end)
+            date != null && entity.toParkingStatus().isConfirmedOfficial
+        }
+        val confirmedDates = confirmedRecords.map { it.toLocalDate() }.toSet()
+
+        val defaultDate = BlainvilleTimeRules.resolveDefaultHistoryDate(now, confirmedDates)
+        val defaultMonth = YearMonth.from(defaultDate)
+
+        val effectiveMonth = if (selection.hasManualSelection && selection.selectedMonth != null) {
+            selection.selectedMonth
+        } else {
+            defaultMonth
+        }
+        val effectiveDate = if (selection.hasManualSelection) {
+            selection.selectedDate
+        } else {
+            defaultDate
+        }
+
+        val start = effectiveMonth.atDay(1)
+        val end = effectiveMonth.atEndOfMonth()
+        val inMonth = confirmedRecords.filter { entity ->
+            val date = entity.toLocalDate()
+            !date.isBefore(start) && !date.isAfter(end)
         }.sortedByDescending { it.dateIso }
 
         val byDate = inMonth.associateBy { it.toLocalDate() }
@@ -90,12 +124,15 @@ class HistoryViewModel(
         }
 
         HistoryUiState(
-            selectedMonth = month,
-            selectedDate = selectedDate,
+            selectedMonth = effectiveMonth,
+            selectedDate = effectiveDate,
+            todayDate = today,
+            upcomingRestrictionDate = upcomingDate,
+            isViewingDefaultMonth = effectiveMonth == defaultMonth,
             displayMode = mode,
             monthRecordsByDate = byDate,
             monthRecordsList = inMonth,
-            allRecordsCount = allRecords.size,
+            allRecordsCount = confirmedRecords.size,
             summary = MonthlySummaryStats(
                 authorizedCount = auth,
                 partialCount = partial,
@@ -110,23 +147,43 @@ class HistoryViewModel(
     )
 
     fun previousMonth() {
-        val nextMonth = selectedMonthFlow.value.minusMonths(1)
-        selectedMonthFlow.value = nextMonth
-        selectedDateFlow.value = nextMonth.atDay(1)
+        val currentMonth = uiState.value.selectedMonth
+        val nextMonth = currentMonth.minusMonths(1)
+        selectionFlow.value = HistorySelectionState(
+            selectedMonth = nextMonth,
+            selectedDate = nextMonth.atDay(1),
+            hasManualSelection = true,
+        )
     }
 
     fun nextMonth() {
-        val nextMonth = selectedMonthFlow.value.plusMonths(1)
-        selectedMonthFlow.value = nextMonth
-        selectedDateFlow.value = nextMonth.atDay(1)
+        val currentMonth = uiState.value.selectedMonth
+        val nextMonth = currentMonth.plusMonths(1)
+        selectionFlow.value = HistorySelectionState(
+            selectedMonth = nextMonth,
+            selectedDate = nextMonth.atDay(1),
+            hasManualSelection = true,
+        )
     }
 
     fun selectDate(date: LocalDate) {
-        selectedDateFlow.value = date
-        val month = YearMonth.from(date)
-        if (month != selectedMonthFlow.value) {
-            selectedMonthFlow.value = month
-        }
+        selectionFlow.value = HistorySelectionState(
+            selectedMonth = YearMonth.from(date),
+            selectedDate = date,
+            hasManualSelection = true,
+        )
+    }
+
+    fun jumpToToday() {
+        selectionFlow.value = HistorySelectionState(hasManualSelection = false)
+    }
+
+    /**
+     * Resets manual selection when the user navigates away from the History tab,
+     * so re-opening History automatically focuses the currently relevant restriction night.
+     */
+    fun resetManualSelectionOnLeave() {
+        selectionFlow.value = HistorySelectionState(hasManualSelection = false)
     }
 
     fun setDisplayMode(mode: HistoryDisplayMode) {

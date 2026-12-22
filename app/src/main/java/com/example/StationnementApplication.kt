@@ -2,27 +2,61 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import com.example.data.bark.BarkApiClient
+import com.example.data.bark.BarkDatabase
+import com.example.data.bark.BarkRecipientRepository
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.network.BlainvilleWebClient
+import com.example.data.network.GitHubUpdateClient
 import com.example.data.parser.BlainvilleHtmlParser
 import com.example.data.repository.ParkingRepository
+import com.example.notifications.BarkDeliveryManager
 import com.example.notifications.ParkingNotificationManager
+import com.example.security.AndroidKeystoreDeviceKeyCipher
+import com.example.security.DeviceKeyCipher
 import com.example.widget.ParkingWidgetUpdater
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
 class AppContainer(private val appContext: Context) {
 
     val database: AppDatabase by lazy { AppDatabase.getInstance(appContext) }
+    val barkDatabase: BarkDatabase by lazy { BarkDatabase.getInstance(appContext) }
     val preferencesRepository: PreferencesRepository by lazy { PreferencesRepository(appContext) }
-    val webClient: BlainvilleWebClient by lazy { BlainvilleWebClient() }
+    val okHttpClient: OkHttpClient by lazy { BlainvilleWebClient.defaultOkHttpClient() }
+    val webClient: BlainvilleWebClient by lazy { BlainvilleWebClient(okHttpClient = okHttpClient) }
     val htmlParser: BlainvilleHtmlParser by lazy { BlainvilleHtmlParser() }
     val notificationManager: ParkingNotificationManager by lazy { ParkingNotificationManager(appContext) }
-    val workScheduler: WorkScheduler by lazy { WorkScheduler(appContext, preferencesRepository) }
+    val workScheduler: WorkScheduler by lazy {
+        WorkScheduler(
+            context = appContext,
+            preferencesRepository = preferencesRepository,
+            isRemoteNotificationsEnabled = { barkRecipientRepository.getSettings().remoteNotificationsEnabled },
+        )
+    }
+    val deviceKeyCipher: DeviceKeyCipher by lazy { AndroidKeystoreDeviceKeyCipher() }
+
+    val barkRecipientRepository: BarkRecipientRepository by lazy {
+        BarkRecipientRepository(
+            settingsDao = barkDatabase.barkLocalSettingsDao(),
+            recipientDao = barkDatabase.barkRecipientDao(),
+            deliveryDao = barkDatabase.barkDeliveryDao(),
+            cipher = deviceKeyCipher,
+        )
+    }
+
+    val barkApiClient: BarkApiClient by lazy {
+        BarkApiClient(okHttpClient = okHttpClient)
+    }
+
+    val gitHubUpdateClient: GitHubUpdateClient by lazy {
+        GitHubUpdateClient(okHttpClient = okHttpClient)
+    }
 
     val parkingRepository: ParkingRepository by lazy {
         ParkingRepository(
@@ -32,6 +66,16 @@ class AppContainer(private val appContext: Context) {
             diagnosticLogDao = database.diagnosticLogDao(),
             preferencesRepository = preferencesRepository,
             onDataUpdated = { updateAllWidgets() },
+        )
+    }
+
+    val barkDeliveryManager: BarkDeliveryManager by lazy {
+        BarkDeliveryManager(
+            recipientRepository = barkRecipientRepository,
+            barkPushClient = barkApiClient,
+            logSink = { level, source, message ->
+                parkingRepository.log(level, source, message)
+            },
         )
     }
 
@@ -59,9 +103,18 @@ class StationnementApplication : Application(), androidx.work.Configuration.Prov
 
         appScope.launch {
             runCatching {
+                container.preferencesRepository.migrateGithubRepoIfNeeded()
                 val prefs = container.preferencesRepository.getPreferences()
-                if (prefs.notificationsEnabled && prefs.nextScheduledRunEpochMillis == null) {
+                val barkSettings = container.barkRecipientRepository.getSettings()
+                if ((prefs.notificationsEnabled || barkSettings.remoteNotificationsEnabled) &&
+                    prefs.nextScheduledRunEpochMillis == null
+                ) {
                     container.workScheduler.scheduleNextDailyCheck()
+                }
+                if (prefs.autoUpdateChecksEnabled) {
+                    container.workScheduler.schedulePeriodicUpdateChecks()
+                } else {
+                    container.workScheduler.cancelPeriodicUpdateChecks()
                 }
             }
         }

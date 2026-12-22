@@ -160,7 +160,10 @@ class ParkingRepository(
             is FetchHtmlResult.Failure -> {
                 preferencesRepository.recordFetchError(fetchResult.userMessageFr)
                 log("ERROR", source, "Échec HTTP : ${fetchResult.technicalDetail}")
-                val fallbackState = resolveCurrentState(now).copy(errorMessage = fetchResult.userMessageFr)
+                val fallbackState = resolveCurrentState(now).copy(
+                    errorMessage = fetchResult.userMessageFr,
+                    isConnectionFailure = fetchResult.isConnectionFailure,
+                )
                 safeNotifyWidgets()
                 RefreshOutcome(
                     resolvedState = fallbackState,

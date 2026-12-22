@@ -9,8 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.LocalParking
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,37 +27,31 @@ fun statusIconFor(status: ParkingStatus): ImageVector = when (status) {
     ParkingStatus.PROHIBITED -> Icons.Rounded.Block
     ParkingStatus.PENDING_PUBLICATION -> Icons.Rounded.Schedule
     ParkingStatus.OFF_SEASON -> Icons.Rounded.AcUnit
-    ParkingStatus.UNAVAILABLE -> Icons.Rounded.HelpOutline
+    ParkingStatus.UNAVAILABLE -> Icons.Rounded.CloudOff
 }
 
-fun parkingHeroIconFor(status: ParkingStatus): ImageVector = when (status) {
-    ParkingStatus.AUTHORIZED_EVEN,
-    ParkingStatus.AUTHORIZED_ODD,
-    -> Icons.Rounded.LocalParking
+fun parkingHeroIconFor(status: ParkingStatus): ImageVector = statusIconFor(status)
 
-    ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
-    ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
-    -> Icons.Rounded.WarningAmber
-
-    ParkingStatus.PROHIBITED -> Icons.Rounded.Block
-    ParkingStatus.PENDING_PUBLICATION -> Icons.Rounded.Schedule
-    ParkingStatus.OFF_SEASON -> Icons.Rounded.AcUnit
-    ParkingStatus.UNAVAILABLE -> Icons.Rounded.HelpOutline
+fun statusCompactHistoryLabel(status: ParkingStatus): String = when (status) {
+    ParkingStatus.AUTHORIZED_EVEN -> "Côté pair"
+    ParkingStatus.AUTHORIZED_ODD -> "Côté impair"
+    ParkingStatus.PARTIALLY_AUTHORIZED_EVEN -> "Partiel · Côté pair"
+    ParkingStatus.PARTIALLY_AUTHORIZED_ODD -> "Partiel · Côté impair"
+    ParkingStatus.PROHIBITED -> "Interdit"
+    ParkingStatus.PENDING_PUBLICATION -> "En attente"
+    ParkingStatus.OFF_SEASON -> "Hors saison"
+    ParkingStatus.UNAVAILABLE -> "Indisponible"
 }
 
-fun statusBadgeShortText(status: ParkingStatus): String = when (status) {
-    ParkingStatus.AUTHORIZED_EVEN,
-    ParkingStatus.AUTHORIZED_ODD,
-    -> "AUTORISÉ"
-
-    ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
-    ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
-    -> "PARTIEL"
-
-    ParkingStatus.PROHIBITED -> "INTERDIT"
-    ParkingStatus.PENDING_PUBLICATION -> "EN ATTENTE"
-    ParkingStatus.OFF_SEASON -> "HORS SAISON"
-    ParkingStatus.UNAVAILABLE -> "INDISPONIBLE"
+fun statusSelectedDaySummary(status: ParkingStatus): String = when (status) {
+    ParkingStatus.AUTHORIZED_EVEN -> "Autorisé · Côté pair"
+    ParkingStatus.AUTHORIZED_ODD -> "Autorisé · Côté impair"
+    ParkingStatus.PARTIALLY_AUTHORIZED_EVEN -> "Autorisé partiellement · Côté pair"
+    ParkingStatus.PARTIALLY_AUTHORIZED_ODD -> "Autorisé partiellement · Côté impair"
+    ParkingStatus.PROHIBITED -> "Interdit"
+    ParkingStatus.PENDING_PUBLICATION -> "En attente"
+    ParkingStatus.OFF_SEASON -> "Hors saison"
+    ParkingStatus.UNAVAILABLE -> "Indisponible"
 }
 
 fun openExternalUrl(context: Context, url: String) {
@@ -103,4 +96,21 @@ fun openAndroidBatteryOptimizationSettings(context: Context) {
         }
         runCatching { context.startActivity(fallback) }
     }
+}
+
+fun shareApplication(
+    context: Context,
+    message: String,
+    latestReleaseUrl: String,
+) {
+    val shareText = "$message\n$latestReleaseUrl"
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Stationnement Blainville")
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Partager l'application").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
 }

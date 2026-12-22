@@ -1,13 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.DiagnosticInspectionResult
 import com.example.domain.ParkingStatus
+import com.example.ui.components.statusIconFor
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.statusPaletteFor
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,21 +62,16 @@ fun DailyCheckTimePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Heure quotidienne de vérification") },
+        title = { Text("Heure de vérification") },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = "La Ville de Blainville publie le statut à compter de 17 h 00 (heure de Blainville). Choisissez une heure entre 17 h 00 et 23 h 59.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 TimePicker(state = state)
                 if (isTooEarly) {
                     Text(
-                        text = "L'heure ne peut pas être antérieure à 17 h 00.",
+                        text = "Choisissez une heure à partir de 17\u00A0h\u00A000.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.SemiBold,
@@ -104,12 +101,13 @@ fun TestNotificationChooserDialog(
     onDismiss: () -> Unit,
     onSendTest: (ParkingStatus) -> Unit,
 ) {
+    val isDark = LocalIsDarkTheme.current
     val options = listOf(
-        ParkingStatus.AUTHORIZED_EVEN to "🟢 Autorisé — Adresses paires",
-        ParkingStatus.AUTHORIZED_ODD to "🟢 Autorisé — Adresses impaires",
-        ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "🟡 Partiellement autorisé — Paires",
-        ParkingStatus.PROHIBITED to "🔴 Stationnement interdit",
-        ParkingStatus.UNAVAILABLE to "⚠️ Statut non confirmé (rappel 19 h)",
+        ParkingStatus.AUTHORIZED_EVEN to "Autorisé · Adresses paires",
+        ParkingStatus.AUTHORIZED_ODD to "Autorisé · Adresses impaires",
+        ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "Partiel · Adresses paires",
+        ParkingStatus.PROHIBITED to "Stationnement interdit",
+        ParkingStatus.UNAVAILABLE to "Statut indisponible (19\u00A0h)",
     )
 
     AlertDialog(
@@ -117,12 +115,8 @@ fun TestNotificationChooserDialog(
         title = { Text("Tester une notification") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Choisissez un scénario à afficher immédiatement dans la barre de notifications Android :",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 options.forEach { (status, label) ->
+                    val palette = statusPaletteFor(status, isDark)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -134,12 +128,23 @@ fun TestNotificationChooserDialog(
                                 onDismiss()
                             },
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
+                        Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = statusIconFor(status),
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }
@@ -162,9 +167,8 @@ fun DeveloperDateInspectorCard(
     onInspectCache: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -180,19 +184,13 @@ fun DeveloperDateInspectorCard(
                     imageVector = Icons.Rounded.BugReport,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
-                Column {
-                    Text(
-                        text = "Inspecteur de date (Diagnostic)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Vérifie l'extraction municipale pour une date précise sans envoyer de notification.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = "Inspecteur de date",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
 
             // Date stepper
@@ -203,7 +201,7 @@ fun DeveloperDateInspectorCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -220,7 +218,7 @@ fun DeveloperDateInspectorCard(
                         Text(
                             text = BlainvilleTimeRules.formatFullDateFr(selectedDate),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = selectedDate.toString(),
@@ -248,26 +246,26 @@ fun DeveloperDateInspectorCard(
                 val tonight = BlainvilleTimeRules.resolveNightContext(
                     BlainvilleTimeRules.nowBlainville(),
                 ).targetRestrictionDate
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onSelectDate(tonight) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text("Ce soir", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onSelectDate(tonight.minusDays(1)) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text("Hier", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onSelectDate(LocalDate.of(selectedDate.year, 11, 15)) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("15 nov.", style = MaterialTheme.typography.labelMedium)
+                    Text("15\u00A0nov.", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -312,14 +310,13 @@ fun DeveloperDateInspectorCard(
 
             if (result != null) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
@@ -328,33 +325,32 @@ fun DeveloperDateInspectorCard(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Statut interprété : ${result.resolvedStatus.officialCodeLabel}",
+                            text = result.resolvedStatus.officialCodeLabel,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "En saison hivernale : ${if (result.inWinterSeason) "Oui" else "Non"} · Tableau trouvé : ${if (result.foundCalendarTable) "Oui" else "Non"} (${result.totalRowsParsed} lignes)",
+                            text = "En saison : ${if (result.inWinterSeason) "Oui" else "Non"} · Tableau : ${if (result.foundCalendarTable) "Oui" else "Non"} (${result.totalRowsParsed} lignes)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (result.matchedRow != null) {
                             Text(
-                                text = "Date brute : « ${result.matchedRow.rawDateText} »",
+                                text = "Date : « ${result.matchedRow.rawDateText} »",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
                             )
                             Text(
-                                text = "Texte municipal : « ${result.matchedRow.rawStatusText} »",
+                                text = "Texte : « ${result.matchedRow.rawStatusText} »",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
                             )
                         } else {
                             Text(
-                                text = "Aucune ligne exacte trouvée pour ${result.requestedDate}.",
+                                text = "Aucune ligne trouvée pour ${result.requestedDate}.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (!result.errorMessage.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Erreur : ${result.errorMessage}",
                                 style = MaterialTheme.typography.bodySmall,

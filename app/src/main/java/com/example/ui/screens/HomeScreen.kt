@@ -2,21 +2,28 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,576 +34,737 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.network.BlainvilleWebClient
 import com.example.domain.BlainvilleTimeRules
-import com.example.domain.NightPhase
 import com.example.domain.ParkingStatus
 import com.example.domain.ResolvedParkingState
+import com.example.notifications.NotificationSystemStatus
 import com.example.ui.components.openExternalUrl
-import com.example.ui.components.parkingHeroIconFor
-import com.example.ui.components.statusBadgeShortText
 import com.example.ui.components.statusIconFor
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.statusPaletteFor
 import com.example.ui.viewmodel.HomeUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
-    hasNotificationPermission: Boolean,
-    onRequestNotificationPermission: () -> Unit,
+    notificationSystemStatus: NotificationSystemStatus,
+    onAuthorizeNotifications: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val isDark = LocalIsDarkTheme.current
     val scrollState = rememberScrollState()
 
-    Box(
+    var showDetailsSheet by remember { mutableStateOf(false) }
+
+    val spinDegrees = if (uiState.isRefreshing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "refresh_spin")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "refresh_rotation",
+        )
+        animated
+    } else {
+        0f
+    }
+
+    if (showDetailsSheet) {
+        HomeDetailsBottomSheet(
+            uiState = uiState,
+            onDismiss = { showDetailsSheet = false },
+            onOpenOfficialSite = {
+                showDetailsSheet = false
+                openExternalUrl(context, BlainvilleWebClient.URL_OVERNIGHT_PARKING)
+            },
+        )
+    }
+
+    val showBlockedNotifBanner = uiState.preferences.notificationsEnabled &&
+        notificationSystemStatus.isBlockedByAndroid
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = {
+            if (!uiState.isRefreshing) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onRefresh()
+            }
+        },
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 640.dp)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            val minViewportHeight = maxHeight
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .heightIn(min = minViewportHeight)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                // Minimal Header: App title + single refresh button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("home_app_title"),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_app_title"),
                     )
-                    Text(
-                        text = "Stationnement hivernal de nuit · Blainville",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
 
-                IconButton(
-                    onClick = onRefresh,
-                    enabled = !uiState.isRefreshing,
-                    modifier = Modifier.testTag("header_refresh_button"),
-                ) {
-                    if (uiState.isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.5.dp,
-                        )
-                    } else {
+                    IconButton(
+                        onClick = {
+                            if (!uiState.isRefreshing) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRefresh()
+                            }
+                        },
+                        enabled = !uiState.isRefreshing,
+                        modifier = Modifier.testTag("header_refresh_button"),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = stringResource(R.string.action_refresh),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (uiState.isRefreshing) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.rotate(spinDegrees),
                         )
                     }
                 }
-            }
 
-            // Notification permission prompt banner (Android 13+ when not yet granted)
-            AnimatedVisibility(visible = !hasNotificationPermission && uiState.preferences.notificationsEnabled) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                // Subtle refresh progress bar (fixed 3.dp slot to avoid layout jumps)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
                 ) {
-                    Row(
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = uiState.isRefreshing,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(200)),
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .testTag("home_refresh_progress"),
+                        )
+                    }
+                }
+
+                // Compact Android-blocked notifications banner (only when enabled in app AND blocked by OS)
+                AnimatedVisibility(visible = showBlockedNotifBanner) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(top = 12.dp)
+                            .testTag("notifications_blocked_banner"),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Alertes quotidiennes dès 17 h 05",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = "Autorisez les notifications Android pour recevoir le statut chaque soir.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                text = "Notifications bloquées par Android",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            FilledTonalButton(
-                                onClick = onRequestNotificationPermission,
+                            TextButton(
+                                onClick = onAuthorizeNotifications,
                                 modifier = Modifier.testTag("grant_notifications_button"),
                             ) {
-                                Text(stringResource(R.string.action_enable_notifications))
+                                Text(
+                                    text = stringResource(R.string.action_enable_notifications),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
                             }
                         }
                     }
                 }
-            }
 
-            // Central Status Card
-            val resolved = uiState.resolvedState
-            if (resolved != null) {
+                // Dynamically distribute space so the hero card sits comfortably centered
+                Spacer(modifier = Modifier.weight(0.85f, fill = true))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Visually dominant single status card with smooth 250ms state transitions
                 AnimatedContent(
-                    targetState = resolved,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "parking_status_card",
-                ) { state ->
-                    CentralStatusCard(
-                        state = state,
-                        isDark = isDark,
-                        onOpenExcludedStreets = {
-                            openExternalUrl(context, BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS)
-                        },
-                    )
-                }
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    targetState = uiState.resolvedState,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(250, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.985f,
+                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                            )) togetherWith fadeOut(
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        )
+                    },
+                    label = "hero_status_transition",
+                ) { resolved ->
+                    if (resolved == null) {
+                        HeroSkeletonCard()
+                    } else {
+                        HeroStatusCard(
+                            state = resolved,
+                            isDark = isDark,
+                            isRefreshing = uiState.isRefreshing,
+                            onRetry = onRefresh,
+                            onOpenExcludedStreets = {
+                                openExternalUrl(context, BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS)
+                            },
+                        )
                     }
                 }
-            }
 
-            // Error / Network notice banner if applicable
-            val errorMsg = uiState.statusBannerMessage ?: uiState.resolvedState?.errorMessage
-            AnimatedVisibility(visible = !errorMsg.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Subtle failure chip when cached status is still shown for tonight after a failed refresh
+                AnimatedVisibility(
+                    visible = uiState.lastRefreshFailed &&
+                        uiState.resolvedState?.status?.isConfirmedOfficial == true,
                 ) {
-                    Row(
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(bottom = 8.dp)
+                            .testTag("home_refresh_failed_notice"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.lastRefreshWasOffline) {
+                                    Icons.Rounded.WifiOff
+                                } else {
+                                    Icons.Rounded.CloudOff
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = if (uiState.lastRefreshWasOffline) {
+                                    "Connexion indisponible · Dernier statut confirmé"
+                                } else {
+                                    "Dernière actualisation impossible"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                // Simplified single-line verification timestamp + Details info icon
+                val lastFetch = uiState.preferences.lastSuccessfulFetchEpochMillis
+                    ?: uiState.resolvedState?.verifiedAtEpochMillis
+                val verificationText = if (lastFetch != null) {
+                    "Actualisé ${BlainvilleTimeRules.formatEpochRelativeFr(lastFetch)}"
+                } else if (uiState.isRefreshing) {
+                    "Vérification en cours…"
+                } else {
+                    "Non actualisé"
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = verificationText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("home_secondary_status_line"),
+                    )
+                    IconButton(
+                        onClick = { showDetailsSheet = true },
+                        modifier = Modifier.testTag("home_details_info_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            text = errorMsg.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = "Détails de vérification",
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
-            }
 
-            // Verification & Schedule Telemetry Cards
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TelemetryInfoCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Verified,
-                    label = "Dernière vérification",
-                    value = uiState.preferences.lastSuccessfulFetchEpochMillis?.let {
-                        BlainvilleTimeRules.formatEpochDateTimeFr(it)
-                    } ?: "Aucune vérification réussie",
-                )
-                TelemetryInfoCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Schedule,
-                    label = "Prochaine vérification",
-                    value = if (!uiState.preferences.notificationsEnabled) {
-                        "Notifications désactivées"
-                    } else {
-                        uiState.preferences.nextScheduledRunEpochMillis?.let {
-                            BlainvilleTimeRules.formatEpochDateTimeFr(it)
-                        } ?: "Planification en cours"
-                    },
-                )
-            }
+                Spacer(modifier = Modifier.weight(1.15f, fill = true))
+                Spacer(modifier = Modifier.height(12.dp))
 
-            // Primary Actions
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = onRefresh,
-                    enabled = !uiState.isRefreshing,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("refresh_button"),
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                ) {
-                    if (uiState.isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Vérification en cours…")
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_refresh_now))
-                    }
-                }
-
-                OutlinedButton(
+                // Subtle official website link with external link icon
+                TextButton(
                     onClick = { openExternalUrl(context, BlainvilleWebClient.URL_OVERNIGHT_PARKING) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("official_site_button"),
-                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.testTag("official_site_button"),
                 ) {
+                    Text(
+                        text = stringResource(R.string.action_open_official_site),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_open_official_site))
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun CentralStatusCard(
+private fun HeroStatusCard(
     state: ResolvedParkingState,
     isDark: Boolean,
+    isRefreshing: Boolean,
+    onRetry: () -> Unit,
     onOpenExcludedStreets: () -> Unit,
 ) {
     val palette = statusPaletteFor(state.status, isDark)
-    val heroIcon = parkingHeroIconFor(state.status)
-    val badgeIcon = statusIconFor(state.status)
-    val nightRange = BlainvilleTimeRules.formatNightRangeFr(state.targetDate, includeYear = true)
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
 
-    Card(
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            palette.container.copy(alpha = if (isDark) 0.94f else 0.96f),
+            if (isDark) {
+                palette.container.copy(alpha = 0.52f)
+            } else {
+                surfaceColor
+            },
+        ),
+    )
+
+    val heroIcon = if (state.status == ParkingStatus.UNAVAILABLE && state.isConnectionFailure) {
+        Icons.Rounded.WifiOff
+    } else {
+        statusIconFor(state.status)
+    }
+
+    val primaryHeadline = when (state.status) {
+        ParkingStatus.AUTHORIZED_EVEN,
+        ParkingStatus.AUTHORIZED_ODD,
+        -> "Stationnement autorisé"
+
+        ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
+        ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
+        -> "Autorisé partiellement"
+
+        ParkingStatus.PROHIBITED -> "Stationnement interdit"
+        ParkingStatus.PENDING_PUBLICATION -> "En attente de publication"
+        ParkingStatus.OFF_SEASON -> "Hors saison"
+        ParkingStatus.UNAVAILABLE -> if (state.isConnectionFailure) {
+            "Connexion indisponible"
+        } else {
+            "Information indisponible"
+        }
+    }
+
+    val nightLabel = "Nuit ${BlainvilleTimeRules.formatNightRangeFr(state.targetDate)}"
+
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = palette.container,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("status_hero_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.container),
-        border = BorderStroke(1.5.dp, palette.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .background(backgroundBrush)
+                .padding(horizontal = 24.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Icon + Status Badge Row
+            // Hero status icon
+            Box(
+                modifier = Modifier
+                    .size(74.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent.copy(alpha = if (isDark) 0.20f else 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = heroIcon,
+                    contentDescription = primaryHeadline,
+                    tint = palette.accent,
+                    modifier = Modifier.size(42.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Primary status headline — largest & boldest focal point
+            Text(
+                text = primaryHeadline,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontSize = 30.sp,
+                    lineHeight = 36.sp,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = palette.onContainer,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("status_title_text"),
+            )
+
+            // Permitted street side or sub-headline — highly visible second focal point
+            when (state.status) {
+                ParkingStatus.AUTHORIZED_EVEN,
+                ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
+                -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Côté pair",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("street_side_headline"),
+                    )
+                }
+
+                ParkingStatus.AUTHORIZED_ODD,
+                ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
+                -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Côté impair",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("street_side_headline"),
+                    )
+                }
+
+                ParkingStatus.PENDING_PUBLICATION -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Publication dès 17\u00A0h",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("street_side_headline"),
+                    )
+                }
+
+                ParkingStatus.OFF_SEASON -> {
+                    val resumeLabel = state.nextSeasonStartDate?.let {
+                        "Reprise le ${BlainvilleTimeRules.formatDayMonthFr(it)}"
+                    } ?: "Reprise le 15\u00A0novembre"
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = resumeLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onContainer.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("street_side_headline"),
+                    )
+                }
+
+                ParkingStatus.PROHIBITED,
+                ParkingStatus.UNAVAILABLE,
+                -> Unit
+            }
+
+            // Applicable night & restriction hours (clear readable date, secondary hours)
+            when (state.status) {
+                ParkingStatus.AUTHORIZED_EVEN,
+                ParkingStatus.AUTHORIZED_ODD,
+                ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
+                ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
+                ParkingStatus.PROHIBITED,
+                -> {
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Text(
+                        text = nightLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.onContainer.copy(alpha = 0.92f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Minuit à 7\u00A0h",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.onContainer.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                ParkingStatus.PENDING_PUBLICATION -> {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(
+                        text = nightLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.onContainer.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                ParkingStatus.OFF_SEASON,
+                ParkingStatus.UNAVAILABLE,
+                -> Unit
+            }
+
+            // Contextual single action button when needed
+            if (state.status.isPartiallyAuthorized) {
+                Spacer(modifier = Modifier.height(24.dp))
+                FilledTonalButton(
+                    onClick = onOpenExcludedStreets,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.testTag("excluded_streets_button"),
+                ) {
+                    Text(stringResource(R.string.action_view_excluded_streets))
+                }
+            } else if (state.status == ParkingStatus.UNAVAILABLE) {
+                Spacer(modifier = Modifier.height(24.dp))
+                FilledTonalButton(
+                    onClick = onRetry,
+                    enabled = !isRefreshing,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.testTag("retry_unavailable_button"),
+                ) {
+                    Text("Réessayer")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroSkeletonCard() {
+    val infiniteTransition = rememberInfiniteTransition(label = "skeleton_pulse")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.70f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "skeleton_alpha",
+    )
+    val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.14f)
+
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("status_hero_skeleton"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(74.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor),
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+            Box(
+                modifier = Modifier
+                    .width(210.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(placeholderColor),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .width(130.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(placeholderColor),
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Box(
+                modifier = Modifier
+                    .width(180.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(placeholderColor),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeDetailsBottomSheet(
+    uiState: HomeUiState,
+    onDismiss: () -> Unit,
+    onOpenOfficialSite: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val state = uiState.resolvedState
+    val prefs = uiState.preferences
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "Détails de vérification",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+
+            DetailLine(
+                label = "Dernière vérification",
+                value = (prefs.lastBackgroundRunEpochMillis
+                    ?: prefs.lastSuccessfulFetchEpochMillis
+                    ?: state?.verifiedAtEpochMillis)?.let {
+                    BlainvilleTimeRules.formatEpochDateTimeFr(it)
+                } ?: "Aucune vérification enregistrée",
+            )
+
+            DetailLine(
+                label = "Prochaine vérification",
+                value = prefs.nextScheduledRunEpochMillis?.let {
+                    BlainvilleTimeRules.formatEpochDateTimeFr(it)
+                } ?: if (prefs.notificationsEnabled) "Planification en cours" else "Désactivée",
+            )
+
+            DetailLine(
+                label = "Dernière récupération réussie",
+                value = prefs.lastSuccessfulFetchEpochMillis?.let {
+                    BlainvilleTimeRules.formatEpochDateTimeFr(it)
+                } ?: "Aucune récupération réussie",
+            )
+
+            DetailLine(
+                label = "Source officielle",
+                value = "Ville de Blainville (blainville.ca)",
+            )
+
+            val rawText = state?.rawMunicipalText
+            if (!rawText.isNullOrBlank()) {
+                DetailLine(
+                    label = "Mention municipale officielle",
+                    value = "« $rawText »",
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(62.dp)
-                        .clip(CircleShape)
-                        .background(palette.badgeContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
+                TextButton(onClick = onOpenOfficialSite) {
+                    Text(stringResource(R.string.action_open_official_site))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Icon(
-                        imageVector = heroIcon,
-                        contentDescription = state.status.displayTitle,
-                        tint = palette.onBadge,
-                        modifier = Modifier.size(34.dp),
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.badgeContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = badgeIcon,
-                            contentDescription = null,
-                            tint = palette.onBadge,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = statusBadgeShortText(state.status),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.onBadge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-
-            // Bold Status Title + Applicable Night Range
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = state.status.displayTitle,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.onContainer,
-                    modifier = Modifier.testTag("status_title_text"),
-                )
-                if (state.status != ParkingStatus.OFF_SEASON) {
-                    Text(
-                        text = "Nuit $nightRange",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.onContainer.copy(alpha = 0.85f),
-                    )
-                }
-            }
-
-            // Permitted Street Side in VERY LARGE display typography
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = palette.onContainer.copy(alpha = if (isDark) 0.08f else 0.06f),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = when {
-                            state.status.isAuthorized || state.status.isPartiallyAuthorized -> "CÔTÉ AUTORISÉ"
-                            state.status.isProhibited -> "RÈGLE DE LA NUIT"
-                            state.status == ParkingStatus.OFF_SEASON -> "PÉRIODE HIVERNALE"
-                            else -> "STATUT DE PUBLICATION"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.accent,
-                        letterSpacing = 0.8.sp,
-                    )
-                    Text(
-                        text = state.status.streetSideHeadline,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = palette.onContainer,
-                        modifier = Modifier.testTag("street_side_headline"),
-                    )
-                    if (state.status != ParkingStatus.OFF_SEASON) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "De minuit à 7 h 00 · Heure de Blainville",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = palette.onContainer.copy(alpha = 0.9f),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Post-window contextual notice (07:00 - 16:59)
-            if (state.phase == NightPhase.POST_WINDOW_WAITING_PUBLICATION) {
-                val endedLine = state.previousEndedDate?.let { ended ->
-                    "La période du ${BlainvilleTimeRules.formatFullDateFr(ended)} s'est terminée à 7 h 00. "
-                }.orEmpty()
-                Text(
-                    text = "${endedLine}La prochaine publication municipale est attendue à compter de 17 h 00.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onContainer.copy(alpha = 0.9f),
-                )
-            }
-
-            // Off-Season illustration & next start date
-            if (state.status == ParkingStatus.OFF_SEASON) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_winter_street_art_1797954590077),
-                    contentDescription = "Illustration d'une rue résidentielle hivernale",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(18.dp)),
-                    contentScale = ContentScale.Crop,
-                )
-                state.nextSeasonStartDate?.let { nextStart ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.badgeContainer.copy(alpha = 0.14f),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = null,
-                                tint = palette.accent,
-                            )
-                            Column {
-                                Text(
-                                    text = "Prochaine saison hivernale",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accent,
-                                )
-                                Text(
-                                    text = "Dès le ${BlainvilleTimeRules.formatFullDateFr(nextStart)} (reprise automatique)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.onContainer,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Prominent Partial Authorization Warning + Excluded Streets Map Button
-            if (state.status.isPartiallyAuthorized) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = palette.badgeContainer.copy(alpha = if (isDark) 0.28f else 0.14f),
-                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Attention : certaines rues sont exclues",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = palette.onContainer,
-                                )
-                                Text(
-                                    text = "Le stationnement demeure interdit sur les rues visées par les restrictions municipales. Vérifiez la carte officielle avant de vous stationner.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.onContainer.copy(alpha = 0.9f),
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = onOpenExcludedStreets,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.badgeContainer,
-                                contentColor = palette.onBadge,
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("excluded_streets_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Map,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.action_view_excluded_streets))
-                        }
-                    }
-                }
-            }
-
-            // Original verbatim municipal status text
-            if (!state.rawMunicipalText.isNullOrBlank()) {
-                HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Mention officielle de la Ville",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.onContainer.copy(alpha = 0.72f),
-                    )
-                    Text(
-                        text = "« ${state.rawMunicipalText} »",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.onContainer,
-                        modifier = Modifier.testTag("raw_municipal_status_text"),
-                    )
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_close))
                 }
             }
         }
@@ -604,44 +772,20 @@ private fun CentralStatusCard(
 }
 
 @Composable
-private fun TelemetryInfoCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun DetailLine(
     label: String,
     value: String,
-    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

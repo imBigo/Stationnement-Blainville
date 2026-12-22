@@ -159,4 +159,56 @@ class BlainvilleTimeRulesTest {
         assertEquals(LocalTime.of(17, 5), BlainvilleTimeRules.clampCheckTime(17, 5))
         assertEquals(LocalTime.of(18, 30), BlainvilleTimeRules.clampCheckTime(18, 30))
     }
+
+    @Test
+    fun `resolveDefaultHistoryDate selects upcoming night when confirmed in evening and current night overnight`() {
+        // Dec 22 at 18:15 when Dec 23 IS confirmed -> Dec 23
+        val dec22Evening = ZonedDateTime.of(2026, 12, 22, 18, 15, 0, 0, blainvilleZone)
+        assertEquals(
+            LocalDate.of(2026, 12, 23),
+            BlainvilleTimeRules.resolveDefaultHistoryDate(
+                now = dec22Evening,
+                confirmedDates = setOf(LocalDate.of(2026, 12, 22), LocalDate.of(2026, 12, 23)),
+            ),
+        )
+
+        // Dec 22 at 18:15 when Dec 23 is NOT yet confirmed -> Dec 22
+        assertEquals(
+            LocalDate.of(2026, 12, 22),
+            BlainvilleTimeRules.resolveDefaultHistoryDate(
+                now = dec22Evening,
+                confirmedDates = setOf(LocalDate.of(2026, 12, 22)),
+            ),
+        )
+
+        // Dec 23 at 02:00 (active night) -> Dec 23
+        val dec23Overnight = ZonedDateTime.of(2026, 12, 23, 2, 0, 0, 0, blainvilleZone)
+        assertEquals(
+            LocalDate.of(2026, 12, 23),
+            BlainvilleTimeRules.resolveDefaultHistoryDate(
+                now = dec23Overnight,
+                confirmedDates = emptySet(),
+            ),
+        )
+
+        // Dec 23 at 10:00 (morning) -> Dec 23
+        val dec23Morning = ZonedDateTime.of(2026, 12, 23, 10, 0, 0, 0, blainvilleZone)
+        assertEquals(
+            LocalDate.of(2026, 12, 23),
+            BlainvilleTimeRules.resolveDefaultHistoryDate(
+                now = dec23Morning,
+                confirmedDates = setOf(LocalDate.of(2026, 12, 23)),
+            ),
+        )
+
+        // Dec 31 at 18:30 when Jan 1 IS confirmed -> Jan 1 next year
+        val dec31Evening = ZonedDateTime.of(2026, 12, 31, 18, 30, 0, 0, blainvilleZone)
+        assertEquals(
+            LocalDate.of(2027, 1, 1),
+            BlainvilleTimeRules.resolveDefaultHistoryDate(
+                now = dec31Evening,
+                confirmedDates = setOf(LocalDate.of(2027, 1, 1)),
+            ),
+        )
+    }
 }

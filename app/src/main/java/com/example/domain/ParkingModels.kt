@@ -130,6 +130,7 @@ data class ResolvedParkingState(
     val verifiedAtEpochMillis: Long?,
     val isFromCache: Boolean,
     val errorMessage: String? = null,
+    val isConnectionFailure: Boolean = false,
 )
 
 enum class NotificationFilterMode(val labelFr: String, val descriptionFr: String) {
@@ -177,6 +178,17 @@ data class UserPreferences(
     val lastSuccessfulFetchEpochMillis: Long? = null,
     val nextScheduledRunEpochMillis: Long? = null,
     val lastErrorMessage: String? = null,
+    val githubRepoSlug: String = com.example.BuildConfig.DEFAULT_GITHUB_REPO,
+    val autoUpdateChecksEnabled: Boolean = true,
+    val lastUpdateCheckEpochMillis: Long? = null,
+    val lastNotifiedUpdateTag: String? = null,
+    val cachedLatestReleaseTag: String? = null,
+    val cachedLatestReleaseName: String? = null,
+    val cachedLatestReleaseNotes: String? = null,
+    val cachedLatestReleasePageUrl: String? = null,
+    val cachedLatestApkDownloadUrl: String? = null,
+    val cachedLatestApkAssetName: String? = null,
+    val cachedLatestPublishedAtIso: String? = null,
 )
 
 data class DiagnosticInspectionResult(

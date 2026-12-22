@@ -27,6 +27,20 @@ data class NotificationContent(
     val actionUrl: String,
 )
 
+/**
+ * Reflects the actual Android OS notification state, separate from user app preferences.
+ */
+data class NotificationSystemStatus(
+    val hasRuntimePermission: Boolean = true,
+    val areAppNotificationsEnabled: Boolean = true,
+    val isStatusChannelBlocked: Boolean = false,
+    val isAlertsChannelBlocked: Boolean = false,
+) {
+    /** True when Android is actively preventing local parking status alerts from appearing. */
+    val isBlockedByAndroid: Boolean
+        get() = !hasRuntimePermission || !areAppNotificationsEnabled || isStatusChannelBlocked
+}
+
 class ParkingNotificationManager(private val context: Context) {
 
     fun ensureChannelsCreated() {
@@ -50,20 +64,54 @@ class ParkingNotificationManager(private val context: Context) {
             description = context.getString(R.string.channel_alerts_description)
         }
 
+        val updatesChannel = NotificationChannel(
+            CHANNEL_UPDATES_ID,
+            context.getString(R.string.channel_updates_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = context.getString(R.string.channel_updates_description)
+        }
+
         manager.createNotificationChannel(statusChannel)
         manager.createNotificationChannel(alertsChannel)
+        manager.createNotificationChannel(updatesChannel)
     }
 
-    fun hasNotificationPermission(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
+    fun inspectSystemNotificationStatus(): NotificationSystemStatus {
+        val hasRuntimePermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return false
+        } else {
+            true
         }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+        val areAppEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+        var statusChannelBlocked = false
+        var alertsChannelBlocked = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (manager != null) {
+                val statusChannel = manager.getNotificationChannel(CHANNEL_STATUS_ID)
+                val alertsChannel = manager.getNotificationChannel(CHANNEL_ALERTS_ID)
+                statusChannelBlocked = statusChannel != null &&
+                    statusChannel.importance == NotificationManager.IMPORTANCE_NONE
+                alertsChannelBlocked = alertsChannel != null &&
+                    alertsChannel.importance == NotificationManager.IMPORTANCE_NONE
+            }
+        }
+
+        return NotificationSystemStatus(
+            hasRuntimePermission = hasRuntimePermission,
+            areAppNotificationsEnabled = areAppEnabled,
+            isStatusChannelBlocked = statusChannelBlocked,
+            isAlertsChannelBlocked = alertsChannelBlocked,
+        )
     }
+
+    fun hasNotificationPermission(): Boolean = !inspectSystemNotificationStatus().isBlockedByAndroid
 
     fun showStatusNotification(
         targetDate: LocalDate,
@@ -72,7 +120,8 @@ class ParkingNotificationManager(private val context: Context) {
         isTest: Boolean = false,
     ): Boolean {
         ensureChannelsCreated()
-        if (!hasNotificationPermission()) return false
+        val sysStatus = inspectSystemNotificationStatus()
+        if (!sysStatus.hasRuntimePermission || !sysStatus.areAppNotificationsEnabled) return false
 
         val content = buildContent(targetDate = targetDate, status = status, isUpdate = isUpdate, isTest = isTest)
         val channelId = if (status.isConfirmedOfficial) CHANNEL_STATUS_ID else CHANNEL_ALERTS_ID
@@ -126,10 +175,47 @@ class ParkingNotificationManager(private val context: Context) {
         }
     }
 
+    fun showUpdateAvailableNotification(
+        tagName: String,
+        releasePageUrl: String,
+    ): Boolean {
+        ensureChannelsCreated()
+        val sysStatus = inspectSystemNotificationStatus()
+        if (!sysStatus.hasRuntimePermission || !sysStatus.areAppNotificationsEnabled) return false
+
+        val cleanVersion = tagName.trim().removePrefix("v").removePrefix("V")
+        val openReleaseIntent = Intent(Intent.ACTION_VIEW, Uri.parse(releasePageUrl)).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val openReleasePendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_UPDATE,
+            openReleaseIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_UPDATES_ID)
+            .setSmallIcon(R.drawable.ic_stat_parking)
+            .setContentTitle("Mise à jour disponible")
+            .setContentText("La version $cleanVersion de Stationnement Blainville est prête sur GitHub.")
+            .setContentIntent(openReleasePendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        return try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_UPDATE, builder.build())
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     companion object {
         const val CHANNEL_STATUS_ID = "blainville_parking_status"
         const val CHANNEL_ALERTS_ID = "blainville_parking_alerts"
+        const val CHANNEL_UPDATES_ID = "blainville_app_updates"
         private const val NOTIFICATION_ID_DAILY = 1001
+        private const val NOTIFICATION_ID_UPDATE = 1050
         private const val NOTIFICATION_ID_TEST = 1099
 
         fun buildContent(
