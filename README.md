@@ -19,16 +19,12 @@ Application Android native et 100 % autonome (sans compte, sans serveur tiers, s
 
 ## Installation facile sur Android (sans ordinateur)
 
-Grâce au workflow GitHub Actions inclus dans ce dépôt, l'APK est compilé automatiquement à chaque mise à jour :
+1. Ouvrez la section **Releases** de ce dépôt GitHub sur votre téléphone Android (version **`v1.0`**).
+2. Sous **Assets**, touchez **`Stationnement-Blainville.apk`** pour le télécharger directement.
+3. Ouvrez le fichier téléchargé dans l'application **Fichiers** de votre téléphone.
+4. Si Android vous le demande, autorisez **Installer des applis inconnues** pour votre navigateur ou gestionnaire de fichiers, puis confirmez l'installation.
 
-1. Ouvrez ce dépôt GitHub sur votre téléphone Android.
-2. Touchez l'onglet **Actions** en haut de la page.
-3. Sélectionnez la dernière exécution réussie (**Construire l'APK Android** avec un crochet vert).
-4. Faites défiler jusqu'à **Artifacts** et téléchargez **`Stationnement-Blainville-APK`** (un fichier `.zip` contenant `Stationnement-Blainville.apk`).
-5. Décompressez le fichier `.zip` dans l'application **Fichiers** de votre téléphone, puis touchez **`Stationnement-Blainville.apk`**.
-6. Si Android vous le demande, autorisez **Installer des applis inconnues** pour votre gestionnaire de fichiers, puis confirmez l'installation.
-
-*(Note : GitHub demande d'être connecté à un compte GitHub pour télécharger un artifact dans l'onglet Actions. Si vous souhaitez partager l'APK sans compte GitHub, publiez le fichier `.apk` dans l'onglet **Releases** de votre dépôt.)*
+*(L'APK est généré et publié automatiquement dans **Releases** à chaque mise à jour grâce au workflow GitHub Actions.)*
 
 ---
 
@@ -46,7 +42,7 @@ Grâce au workflow GitHub Actions inclus dans ce dépôt, l'APK est compilé aut
 ## Compiler localement (Android Studio ou ligne de commande)
 
 ### Prérequis
-- **JDK 17** (ou Android Studio récent)
+- **JDK 21** (ou Android Studio récent)
 - **Android SDK** (API 37)
 
 ### Étapes
