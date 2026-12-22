@@ -1,0 +1,6 @@
+{
+  "name": "Stationnement Blainville",
+  "description": "Application autonome de suivi et de notifications du stationnement hivernal de nuit à Blainville (Québec), avec historique mensuel et widget Glance Material 3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

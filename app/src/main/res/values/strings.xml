@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Stationnement Blainville</string>
+    <string name="widget_name">Stationnement Blainville</string>
+    <string name="widget_description">Affiche le statut du stationnement hivernal de nuit à Blainville et le côté autorisé de la rue.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Accueil</string>
+    <string name="nav_history">Historique</string>
+    <string name="nav_settings">Paramètres</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_status_name">Statut du stationnement</string>
+    <string name="channel_status_description">Notifications quotidiennes sur l\'autorisation ou l\'interdiction du stationnement hivernal de nuit.</string>
+    <string name="channel_alerts_name">Alertes de vérification</string>
+    <string name="channel_alerts_description">Rappels lorsque le statut officiel n\'a pas pu être confirmé.</string>
+
+    <!-- Actions & Common -->
+    <string name="action_refresh">Actualiser</string>
+    <string name="action_refresh_now">Actualiser maintenant</string>
+    <string name="action_open_official_site">Site officiel de la Ville</string>
+    <string name="action_view_excluded_streets">Consulter la carte et les rues exclues</string>
+    <string name="action_open_regulations">Règlementation municipale</string>
+    <string name="action_enable_notifications">Autoriser les notifications</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_confirm">Confirmer</string>
+    <string name="action_close">Fermer</string>
+
+    <!-- Disclaimer -->
+    <string name="disclaimer_title">Application indépendante et non officielle</string>
+    <string name="disclaimer_body">Cette application est un outil citoyen indépendant, non affilié à la Ville de Blainville. Les renseignements publiés sur le site officiel de la Ville de Blainville ainsi que la signalisation installée sur la voie publique ont toujours préséance.</string>
+</resources>

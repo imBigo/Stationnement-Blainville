@@ -1,0 +1,370 @@
+package com.example.domain
+
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Month
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object BlainvilleTimeRules {
+
+    val BLAINVILLE_ZONE: ZoneId = ZoneId.of("America/Toronto")
+    val LOCALE_FR_CA: Locale = Locale.CANADA_FRENCH
+
+    const val SEASON_START_MONTH = 11
+    const val SEASON_START_DAY = 15
+    const val SEASON_END_MONTH = 3
+    const val SEASON_END_DAY = 21
+
+    val RESTRICTION_START_TIME: LocalTime = LocalTime.MIDNIGHT
+    val RESTRICTION_END_TIME: LocalTime = LocalTime.of(7, 0)
+    val PUBLICATION_START_TIME: LocalTime = LocalTime.of(17, 0)
+
+    const val DEFAULT_CHECK_HOUR = 17
+    const val DEFAULT_CHECK_MINUTE = 5
+
+    val RETRY_TIMES: List<LocalTime> = listOf(
+        LocalTime.of(17, 15),
+        LocalTime.of(17, 30),
+        LocalTime.of(18, 0),
+        LocalTime.of(18, 30),
+        LocalTime.of(19, 0),
+    )
+
+    val FALLBACK_REMINDER_TIME: LocalTime = LocalTime.of(19, 2)
+
+    fun nowBlainville(): ZonedDateTime = ZonedDateTime.now(BLAINVILLE_ZONE)
+
+    /**
+     * Winter parking restrictions apply annually from November 15 through March 21 inclusive
+     * on the actual restriction date (00:00 to 07:00).
+     */
+    fun isRestrictionDateInWinterSeason(restrictionDate: LocalDate): Boolean {
+        val month = restrictionDate.monthValue
+        val day = restrictionDate.dayOfMonth
+        return when {
+            month == SEASON_START_MONTH && day >= SEASON_START_DAY -> true
+            month == 12 || month == 1 || month == 2 -> true
+            month == SEASON_END_MONTH && day <= SEASON_END_DAY -> true
+            else -> false
+        }
+    }
+
+    /**
+     * Returns true if a daily evening check on [checkDate] (at >= 17:00) corresponds to an
+     * active winter restriction night ([checkDate] + 1 day is between Nov 15 and Mar 21 inclusive).
+     * First evening check: Nov 14 -> for Nov 15.
+     * Last evening check: Mar 20 -> for Mar 21.
+     */
+    fun isEveningCheckDateInSeason(checkDate: LocalDate): Boolean =
+        isRestrictionDateInWinterSeason(checkDate.plusDays(1))
+
+    /**
+     * Returns the next November 15 winter season start date strictly after [fromDate]
+     * (or Nov 15 of the same year when between Mar 22 and Nov 14).
+     */
+    fun nextSeasonStartDate(fromDate: LocalDate): LocalDate {
+        val nov15ThisYear = LocalDate.of(fromDate.year, SEASON_START_MONTH, SEASON_START_DAY)
+        return if (fromDate.isBefore(nov15ThisYear)) {
+            nov15ThisYear
+        } else {
+            LocalDate.of(fromDate.year + 1, SEASON_START_MONTH, SEASON_START_DAY)
+        }
+    }
+
+    /**
+     * Determines the relevant restriction date and current phase for [now], always evaluated in
+     * America/Toronto regardless of device timezone.
+     */
+    fun resolveNightContext(now: ZonedDateTime): NightContext {
+        val local = now.withZoneSameInstant(BLAINVILLE_ZONE)
+        val today = local.toLocalDate()
+        val time = local.toLocalTime()
+
+        return when {
+            // 00:00 to 06:59: active overnight parking restriction for TODAY's date
+            time.isBefore(RESTRICTION_END_TIME) -> {
+                if (isRestrictionDateInWinterSeason(today)) {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = today,
+                        phase = NightPhase.ACTIVE_NIGHT,
+                    )
+                } else {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = today,
+                        phase = NightPhase.OFF_SEASON,
+                        nextSeasonStartDate = nextSeasonStartDate(today),
+                    )
+                }
+            }
+
+            // 17:00 to 23:59: municipality publishes status for TOMORROW's 00:00-07:00 window
+            !time.isBefore(PUBLICATION_START_TIME) -> {
+                val tomorrow = today.plusDays(1)
+                if (isRestrictionDateInWinterSeason(tomorrow)) {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = tomorrow,
+                        phase = NightPhase.EVENING_PUBLISHED_WINDOW,
+                    )
+                } else {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = tomorrow,
+                        phase = NightPhase.OFF_SEASON,
+                        nextSeasonStartDate = nextSeasonStartDate(tomorrow),
+                    )
+                }
+            }
+
+            // 07:00 to 16:59: previous restriction ended; next publication expected at 17:00
+            else -> {
+                val tomorrow = today.plusDays(1)
+                val todayInSeason = isRestrictionDateInWinterSeason(today)
+                val tomorrowInSeason = isRestrictionDateInWinterSeason(tomorrow)
+                if (tomorrowInSeason) {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = tomorrow,
+                        phase = NightPhase.POST_WINDOW_WAITING_PUBLICATION,
+                        previousEndedDate = if (todayInSeason) today else null,
+                        expectedPublicationTime = ZonedDateTime.of(
+                            today,
+                            PUBLICATION_START_TIME,
+                            BLAINVILLE_ZONE,
+                        ),
+                    )
+                } else {
+                    NightContext(
+                        evaluatedAt = local,
+                        targetRestrictionDate = tomorrow,
+                        phase = NightPhase.OFF_SEASON,
+                        nextSeasonStartDate = nextSeasonStartDate(today),
+                        previousEndedDate = if (todayInSeason) today else null,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Clamps the user-configured daily check time so it is never earlier than 17:00.
+     */
+    fun clampCheckTime(hour: Int, minute: Int): LocalTime {
+        val safeHour = hour.coerceIn(17, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+        return LocalTime.of(safeHour, safeMinute)
+    }
+
+    /**
+     * Calculates the next scheduled daily check in America/Toronto, respecting winter season
+     * boundaries (Nov 14 through Mar 20 evening checks) and DST transitions accurately.
+     */
+    fun calculateNextDailyCheck(
+        now: ZonedDateTime,
+        checkHour: Int = DEFAULT_CHECK_HOUR,
+        checkMinute: Int = DEFAULT_CHECK_MINUTE,
+    ): ZonedDateTime {
+        val localNow = now.withZoneSameInstant(BLAINVILLE_ZONE)
+        val checkTime = clampCheckTime(checkHour, checkMinute)
+        val today = localNow.toLocalDate()
+
+        if (isEveningCheckDateInSeason(today)) {
+            val todayCandidate = ZonedDateTime.of(today, checkTime, BLAINVILLE_ZONE)
+            if (todayCandidate.isAfter(localNow)) {
+                return todayCandidate
+            }
+        }
+
+        val tomorrow = today.plusDays(1)
+        if (isEveningCheckDateInSeason(tomorrow)) {
+            return ZonedDateTime.of(tomorrow, checkTime, BLAINVILLE_ZONE)
+        }
+
+        // Otherwise jump cleanly to November 14 (evening before Nov 15) of the upcoming winter season
+        val nov14ThisYear = LocalDate.of(today.year, SEASON_START_MONTH, SEASON_START_DAY - 1)
+        val nextSeasonCheckDate = if (today.isBefore(nov14ThisYear)) {
+            nov14ThisYear
+        } else {
+            LocalDate.of(today.year + 1, SEASON_START_MONTH, SEASON_START_DAY - 1)
+        }
+        return ZonedDateTime.of(nextSeasonCheckDate, checkTime, BLAINVILLE_ZONE)
+    }
+
+    /**
+     * Computes exact delay duration from [now] to [target], never negative.
+     */
+    fun delayUntil(now: ZonedDateTime, target: ZonedDateTime): Duration {
+        val duration = Duration.between(now.toInstant(), target.toInstant())
+        return if (duration.isNegative) Duration.ZERO else duration
+    }
+
+    /**
+     * Returns all scheduled retry slots (17:15, 17:30, 18:00, 18:30, 19:00) on the evening
+     * preceding [targetRestrictionDate].
+     */
+    fun retrySlotsForRestrictionDate(targetRestrictionDate: LocalDate): List<ZonedDateTime> {
+        val checkDate = targetRestrictionDate.minusDays(1)
+        return RETRY_TIMES.map { slot ->
+            ZonedDateTime.of(checkDate, slot, BLAINVILLE_ZONE)
+        }
+    }
+
+    /**
+     * Returns the next retry slot strictly after [now] (with a 30-second minimum lead buffer),
+     * or null if all retry slots for [targetRestrictionDate] have passed.
+     */
+    fun nextRetrySlotAfter(
+        now: ZonedDateTime,
+        targetRestrictionDate: LocalDate,
+    ): ZonedDateTime? {
+        val threshold = now.withZoneSameInstant(BLAINVILLE_ZONE).plusSeconds(30)
+        return retrySlotsForRestrictionDate(targetRestrictionDate)
+            .firstOrNull { it.isAfter(threshold) }
+    }
+
+    /**
+     * Returns the independent local fallback reminder time (~19:02 America/Toronto) on the evening
+     * preceding [targetRestrictionDate].
+     */
+    fun fallbackReminderTime(targetRestrictionDate: LocalDate): ZonedDateTime {
+        val checkDate = targetRestrictionDate.minusDays(1)
+        return ZonedDateTime.of(checkDate, FALLBACK_REMINDER_TIME, BLAINVILLE_ZONE)
+    }
+
+    /**
+     * Returns true if the app was opened after the scheduled daily check time during an active
+     * evening/overnight window and we still lack a confirmed official status for tonight.
+     */
+    fun shouldPerformCatchUpCheck(
+        now: ZonedDateTime,
+        checkHour: Int,
+        checkMinute: Int,
+        hasConfirmedStatusForTargetNight: Boolean,
+    ): Boolean {
+        if (hasConfirmedStatusForTargetNight) return false
+        val context = resolveNightContext(now)
+        return when (context.phase) {
+            NightPhase.ACTIVE_NIGHT -> true
+            NightPhase.EVENING_PUBLISHED_WINDOW -> {
+                val checkTime = clampCheckTime(checkHour, checkMinute)
+                val scheduledCheck = ZonedDateTime.of(
+                    context.evaluatedAt.toLocalDate(),
+                    checkTime,
+                    BLAINVILLE_ZONE,
+                )
+                !context.evaluatedAt.isBefore(scheduledCheck)
+            }
+            NightPhase.POST_WINDOW_WAITING_PUBLICATION, NightPhase.OFF_SEASON -> false
+        }
+    }
+
+    // ---- Canadian French Date & 24-Hour Time Formatters ----
+
+    private val MONTH_NAMES_FR = mapOf(
+        Month.JANUARY to "janvier",
+        Month.FEBRUARY to "février",
+        Month.MARCH to "mars",
+        Month.APRIL to "avril",
+        Month.MAY to "mai",
+        Month.JUNE to "juin",
+        Month.JULY to "juillet",
+        Month.AUGUST to "août",
+        Month.SEPTEMBER to "septembre",
+        Month.OCTOBER to "octobre",
+        Month.NOVEMBER to "novembre",
+        Month.DECEMBER to "décembre",
+    )
+
+    private val MONTH_SHORT_FR = mapOf(
+        Month.JANUARY to "janv.",
+        Month.FEBRUARY to "févr.",
+        Month.MARCH to "mars",
+        Month.APRIL to "avr.",
+        Month.MAY to "mai",
+        Month.JUNE to "juin",
+        Month.JULY to "juill.",
+        Month.AUGUST to "août",
+        Month.SEPTEMBER to "sept.",
+        Month.OCTOBER to "oct.",
+        Month.NOVEMBER to "nov.",
+        Month.DECEMBER to "déc.",
+    )
+
+    fun formatDayOrdinalFr(day: Int): String = if (day == 1) "1er" else day.toString()
+
+    fun formatFullDateFr(date: LocalDate): String {
+        val month = MONTH_NAMES_FR[date.month] ?: ""
+        return "${formatDayOrdinalFr(date.dayOfMonth)} $month ${date.year}"
+    }
+
+    fun formatMonthYearFr(yearMonth: YearMonth): String {
+        val month = MONTH_NAMES_FR[yearMonth.month] ?: ""
+        return "${month.replaceFirstChar { it.uppercase(LOCALE_FR_CA) }} ${yearMonth.year}"
+    }
+
+    /**
+     * Formats the overnight period ending on [restrictionDate] (e.g., "du 22 au 23 décembre",
+     * or "du 31 décembre au 1er janvier").
+     */
+    fun formatNightRangeFr(restrictionDate: LocalDate, includeYear: Boolean = false): String {
+        val eveningDate = restrictionDate.minusDays(1)
+        val startDay = formatDayOrdinalFr(eveningDate.dayOfMonth)
+        val endDay = formatDayOrdinalFr(restrictionDate.dayOfMonth)
+        val startMonth = MONTH_NAMES_FR[eveningDate.month] ?: ""
+        val endMonth = MONTH_NAMES_FR[restrictionDate.month] ?: ""
+        val yearSuffix = if (includeYear) " ${restrictionDate.year}" else ""
+
+        return if (eveningDate.month == restrictionDate.month) {
+            "du $startDay au $endDay $endMonth$yearSuffix"
+        } else {
+            "du $startDay $startMonth au $endDay $endMonth$yearSuffix"
+        }
+    }
+
+    /**
+     * Compact date range for small Glance widget (e.g., "22–23 déc." or "31 déc.–1er janv.").
+     */
+    fun formatCompactNightRangeFr(restrictionDate: LocalDate): String {
+        val eveningDate = restrictionDate.minusDays(1)
+        val startDay = formatDayOrdinalFr(eveningDate.dayOfMonth)
+        val endDay = formatDayOrdinalFr(restrictionDate.dayOfMonth)
+        val startMonth = MONTH_SHORT_FR[eveningDate.month] ?: ""
+        val endMonth = MONTH_SHORT_FR[restrictionDate.month] ?: ""
+        return if (eveningDate.month == restrictionDate.month) {
+            "$startDay–$endDay $endMonth"
+        } else {
+            "$startDay $startMonth–$endDay $endMonth"
+        }
+    }
+
+    fun formatTime24h(hour: Int, minute: Int): String =
+        String.format(LOCALE_FR_CA, "%02d h %02d", hour, minute)
+
+    fun formatTime24h(zonedDateTime: ZonedDateTime): String {
+        val local = zonedDateTime.withZoneSameInstant(BLAINVILLE_ZONE)
+        return formatTime24h(local.hour, local.minute)
+    }
+
+    fun formatEpochTimeShortFr(epochMillis: Long): String {
+        val local = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
+        return formatTime24h(local.hour, local.minute)
+    }
+
+    fun formatEpochDateTimeFr(epochMillis: Long): String {
+        val local = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
+        return "${formatFullDateFr(local.toLocalDate())} à ${formatTime24h(local.hour, local.minute)}"
+    }
+
+    fun formatLogTimestampFr(epochMillis: Long): String {
+        val local = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
+        return local.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", LOCALE_FR_CA))
+    }
+}
