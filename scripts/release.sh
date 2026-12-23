@@ -24,10 +24,19 @@ metadata() {
 }
 
 fingerprint() {
-  local cert
-  cert=$("$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p')
-  [[ "$cert" =~ ^[0-9a-fA-F]{64}$ ]] || die "Signature APK invalide ou plusieurs signataires."
-  echo "$cert"
+  # The display label for a signer differs by Android Build Tools version.
+  # Verify first, then compare the DER bytes of the actual X.509 certificates.
+  local report
+  report=$("$tools/apksigner" verify --print-certs-pem "$1") || die "Échec de la vérification de l’APK."
+  python3 -c '
+import hashlib, re, ssl, sys
+report = sys.stdin.read()
+blocks = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", report, re.S)
+digests = {hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest() for pem in blocks}
+if len(digests) != 1:
+    sys.exit(f"Nombre de certificats APK distincts inattendu : {len(digests)}")
+print(digests.pop())
+' <<< "$report"
 }
 
 case "${1:-}" in
