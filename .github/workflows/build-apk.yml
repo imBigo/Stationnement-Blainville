@@ -63,39 +63,39 @@ jobs:
           fi
 
       - name: Préparer la clé de signature debug
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           SECRET_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          RESTORED=false
-          if [ -n "$SECRET_KEYSTORE_B64" ]; then
-            if printf '%s' "$SECRET_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > debug.keystore 2>/dev/null; then
-              if keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
-                RESTORED=true
-                echo "Clé de signature restaurée depuis le secret DEBUG_KEYSTORE_BASE64."
-              fi
-            fi
-          elif [ -s "debug.keystore.base64" ]; then
-            if tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore 2>/dev/null; then
-              if keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
-                RESTORED=true
-                echo "Clé de signature restaurée depuis debug.keystore.base64."
-              fi
-            fi
+          if [ -z "$SECRET_KEYSTORE_B64" ]; then
+            echo "::error::Le secret DEBUG_KEYSTORE_BASE64 est requis pour publier une release afin de garantir la même signature APK entre les versions."
+            exit 1
           fi
 
-          if [ "$RESTORED" != "true" ]; then
-            rm -f debug.keystore
-            echo "::warning::debug.keystore.base64 absent ou illisible — génération d'une clé temporaire. Ajoutez le secret DEBUG_KEYSTORE_BASE64 dans GitHub pour garder la même signature entre les mises à jour."
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=CA"
+          umask 077
+          if ! printf '%s' "$SECRET_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > debug.keystore 2>/dev/null; then
+            echo "::error::Le secret DEBUG_KEYSTORE_BASE64 ne contient pas une clé encodée en base64 valide."
+            exit 1
           fi
+          if ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "::error::La clé DEBUG_KEYSTORE_BASE64 est invalide ou n'utilise pas le magasin/alias attendu."
+            exit 1
+          fi
+          echo "Clé de signature persistante restaurée depuis DEBUG_KEYSTORE_BASE64."
+
+      - name: Préparer une clé temporaire pour les builds CI
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v')
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=CA"
+          echo "::warning::Clé temporaire utilisée pour le build CI seulement; cet APK ne peut pas servir de mise à jour. Les releases exigent DEBUG_KEYSTORE_BASE64."
 
       - name: Configurer Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -156,7 +156,7 @@ jobs:
             echo "::warning::Le tag '$TAG' diffère de versionName '${VERSION_NAME}' dans app/build.gradle.kts."
           fi
 
-          NOTES=$(printf 'Version installable **%s** de **Stationnement Blainville** pour Android.\n\n- Version : `%s` (versionCode: %s)\n- Fichier installable : `Stationnement-Blainville.apk`\n\n### Nouveautés\n- Accueil épuré : état d'\''attente simplifié, horodatages relatifs, animation d'\''actualisation et retour haptique.\n- Historique modernisé : vue thermique contrastée, filtres mensuels cliquables, balayage horizontal et clarté des nuits (`America/Toronto`).\n- Notifications iPhone (Bark) : partage natif du lien App Store, bouton Coller explicite, blocage des clés en double et test guidé.\n- Diagnostics WorkManager en temps réel : indicateur de santé à 4 états, réparation de planification et test arrière-plan isolé.\n- Mises à jour : pastille discrète sur Paramètres et affichage unique des nouveautés après mise à niveau.\n\nTéléchargez `Stationnement-Blainville.apk` ci-dessous pour installer ou mettre à jour l'\''application directement sur votre appareil Android.' "$TAG" "$VERSION_NAME" "$VERSION_CODE")
+          NOTES=$(printf 'Version installable **%s** de **Stationnement Blainville** pour Android.\n\n- Version : `%s` (versionCode: %s)\n- Fichier installable : `Stationnement-Blainville.apk`\n\n### Important pour la mise à jour\nLes anciennes versions ont été signées avec des clés temporaires différentes. Android peut donc refuser cette mise à jour. Si le message « Application non installée » apparaît, désinstallez l’ancienne version avant d’installer celle-ci. **La désinstallation efface les données locales de l’application.** Les prochaines versions utiliseront la même clé de signature.\n\n### Nouveautés\n- Correction de la signature des APK pour assurer la compatibilité des mises à jour futures.\n- Accueil épuré : état d'\''attente simplifié, horodatages relatifs, animation d'\''actualisation et retour haptique.\n- Historique modernisé : vue thermique contrastée, filtres mensuels cliquables, balayage horizontal et clarté des nuits (`America/Toronto`).\n- Notifications iPhone (Bark) : partage natif du lien App Store, bouton Coller explicite, blocage des clés en double et test guidé.\n- Diagnostics WorkManager en temps réel : indicateur de santé à 4 états, réparation de planification et test arrière-plan isolé.\n- Mises à jour : pastille discrète sur Paramètres et affichage unique des nouveautés après mise à niveau.\n\nTéléchargez `Stationnement-Blainville.apk` ci-dessous pour installer ou mettre à jour l'\''application directement sur votre appareil Android.' "$TAG" "$VERSION_NAME" "$VERSION_CODE")
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Stationnement-Blainville.apk --clobber

@@ -31,6 +31,7 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 - L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Paramètres → À propos**).
 - Vous pouvez aussi ouvrir **Paramètres → À propos → Vérifier les mises à jour** pour consulter les nouveautés et télécharger `Stationnement-Blainville.apk` en un geste.
 - Vos préférences, votre historique et votre configuration locale sont conservés lors d'une mise à jour tant que l'APK provient de la même signature officielle.
+- Les APK publiés avant la correction de signature peuvent ne pas être compatibles avec les prochaines versions. Si Android indique **« Application non installée »**, il faudra désinstaller l'ancienne version avant d'installer la nouvelle; cette désinstallation efface les données locales.
 
 ---
 
@@ -56,8 +57,8 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 git clone https://github.com/imBigo/Stationnement-Blainville.git
 cd Stationnement-Blainville
 
-# 2. Restaurer la clé de signature cohérente (requise par app/build.gradle.kts)
-base64 -d debug.keystore.base64 > debug.keystore
+# 2. Placer votre clé de signature persistante dans debug.keystore
+#    (magasin/mot de passe: android, alias: androiddebugkey, mot de passe: android)
 
 # 3. Exécuter les tests unitaires et Robolectric
 ./gradlew :app:testDebugUnitTest
@@ -68,6 +69,8 @@ base64 -d debug.keystore.base64 > debug.keystore
 
 L'APK généré se trouve à :
 `app/build/outputs/apk/debug/app-debug.apk`
+
+Pour que les APK des **releases GitHub** puissent se mettre à jour entre eux, configurez le secret du dépôt `DEBUG_KEYSTORE_BASE64` avec la version encodée en Base64 de la clé persistante `debug.keystore`. Dans GitHub : **Settings → Secrets and variables → Actions → New repository secret**. Conservez une sauvegarde sûre de cette clé, ne la remplacez pas et ne la publiez jamais dans le dépôt. Les releases échouent volontairement si ce secret est absent ou invalide; seuls les builds CI ordinaires utilisent une clé temporaire.
 
 Pour installer sur un appareil connecté en USB (débogage USB activé) :
 
