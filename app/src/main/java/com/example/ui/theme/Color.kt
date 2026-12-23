@@ -142,3 +142,46 @@ val OffSeasonDark = StatusPalette(
     onBadge = Color(0xFFEBF5FC),
     border = Color(0xFF244054),
 )
+
+// History Heatmap & Status-Tinted List Row Palettes
+data class HistoryHeatmapPalette(
+    val authorizedBg: Color,
+    val authorizedText: Color,
+    val authorizedIndicator: Color,
+    val prohibitedBg: Color,
+    val prohibitedText: Color,
+    val prohibitedIcon: Color,
+    val partialBg: Color,
+    val partialText: Color,
+    val partialIcon: Color,
+    val listProhibitedBg: Color,
+    val listPartialBg: Color,
+)
+
+val HistoryHeatmapLight = HistoryHeatmapPalette(
+    authorizedBg = Color(0xFFEEF7F1),
+    authorizedText = Color(0xFF124124),
+    authorizedIndicator = Color(0xFF1E8742),
+    prohibitedBg = Color(0xFFFAD4D4),
+    prohibitedText = Color(0xFF8C0F0F),
+    prohibitedIcon = Color(0xFFC5221F),
+    partialBg = Color(0xFFFFE6B3),
+    partialText = Color(0xFF6B3300),
+    partialIcon = Color(0xFFB45309),
+    listProhibitedBg = Color(0xFFFDE7E7),
+    listPartialBg = Color(0xFFFFF2D6),
+)
+
+val HistoryHeatmapDark = HistoryHeatmapPalette(
+    authorizedBg = Color(0xFF0A2115),
+    authorizedText = Color(0xFFD9EDE0),
+    authorizedIndicator = Color(0xFF56C277),
+    prohibitedBg = Color(0xFF5E1417),
+    prohibitedText = Color(0xFFFFB8B3),
+    prohibitedIcon = Color(0xFFFF867E),
+    partialBg = Color(0xFF4A3107),
+    partialText = Color(0xFFFFDF8A),
+    partialIcon = Color(0xFFFBBF24),
+    listProhibitedBg = Color(0xFF3A0F12),
+    listPartialBg = Color(0xFF332206),
+)

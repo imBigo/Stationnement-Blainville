@@ -415,6 +415,131 @@ object BlainvilleTimeRules {
         return formatTime24h(local.hour, local.minute)
     }
 
+    enum class RestrictionTemporalState {
+        ENDED,
+        ACTIVE_NOW,
+        UPCOMING_TONIGHT,
+        FUTURE_UNSCHEDULED,
+    }
+
+    /**
+     * Classifies a municipal restriction date (00:00-07:00 window) relative to [now]
+     * strictly in America/Toronto so ended restrictions are never confused with tonight.
+     */
+    fun resolveRestrictionTemporalState(
+        restrictionDate: LocalDate,
+        now: ZonedDateTime = nowBlainville(),
+    ): RestrictionTemporalState {
+        val localNow = now.withZoneSameInstant(BLAINVILLE_ZONE)
+        if (isRestrictionDateExpired(restrictionDate, localNow)) {
+            return RestrictionTemporalState.ENDED
+        }
+        val nightContext = resolveNightContext(localNow)
+        return when {
+            nightContext.phase == NightPhase.ACTIVE_NIGHT &&
+                restrictionDate == nightContext.targetRestrictionDate ->
+                RestrictionTemporalState.ACTIVE_NOW
+
+            nightContext.phase == NightPhase.EVENING_PUBLISHED_WINDOW &&
+                restrictionDate == nightContext.targetRestrictionDate ->
+                RestrictionTemporalState.UPCOMING_TONIGHT
+
+            else -> RestrictionTemporalState.FUTURE_UNSCHEDULED
+        }
+    }
+
+    /**
+     * Builds a clear, unambiguous Canadian French temporal line for a selected history date.
+     * Only uses "Cette nuit" when [restrictionDate] actually corresponds to the upcoming night.
+     */
+    fun formatRestrictionTemporalDetailFr(
+        restrictionDate: LocalDate,
+        status: ParkingStatus?,
+        now: ZonedDateTime = nowBlainville(),
+    ): String {
+        val temporal = resolveRestrictionTemporalState(restrictionDate, now)
+        val shortStatus = when (status) {
+            ParkingStatus.AUTHORIZED_EVEN -> "Autorisé · Côté pair"
+            ParkingStatus.AUTHORIZED_ODD -> "Autorisé · Côté impair"
+            ParkingStatus.PARTIALLY_AUTHORIZED_EVEN -> "Autorisé partiellement · Côté pair"
+            ParkingStatus.PARTIALLY_AUTHORIZED_ODD -> "Autorisé partiellement · Côté impair"
+            ParkingStatus.PROHIBITED -> "Interdit"
+            else -> null
+        }
+
+        return when (temporal) {
+            RestrictionTemporalState.ENDED -> {
+                if (shortStatus != null) {
+                    "$shortStatus · Période terminée"
+                } else {
+                    "Période terminée"
+                }
+            }
+
+            RestrictionTemporalState.ACTIVE_NOW -> {
+                "En vigueur jusqu'à 7\u00A0h"
+            }
+
+            RestrictionTemporalState.UPCOMING_TONIGHT -> {
+                if (status?.isConfirmedOfficial == true) {
+                    "Cette nuit · Minuit à 7\u00A0h"
+                } else {
+                    "Publication municipale en attente"
+                }
+            }
+
+            RestrictionTemporalState.FUTURE_UNSCHEDULED -> {
+                if (!isRestrictionDateInWinterSeason(restrictionDate)) {
+                    "Hors saison hivernale"
+                } else if (status?.isConfirmedOfficial == true) {
+                    "Minuit à 7\u00A0h"
+                } else {
+                    "Résultat disponible dès 17\u00A0h"
+                }
+            }
+        }
+    }
+
+    /**
+     * Formats a concise relative refresh timestamp in Canadian French:
+     * - "À l'instant" (< 1 min)
+     * - "Actualisé il y a 5 min" (1..59 min)
+     * - "Actualisé il y a 2 h" (1..23 h on same day)
+     * - "Actualisé hier à 17 h 05" (yesterday)
+     * - "Actualisé le 20 déc. à 17 h 05" (older)
+     */
+    fun formatRefreshTimestampFr(
+        epochMillis: Long,
+        now: ZonedDateTime = nowBlainville(),
+    ): String {
+        val localNow = now.withZoneSameInstant(BLAINVILLE_ZONE)
+        val localThen = Instant.ofEpochMilli(epochMillis).atZone(BLAINVILLE_ZONE)
+        val elapsedSeconds = Duration.between(localThen.toInstant(), localNow.toInstant()).seconds
+
+        if (elapsedSeconds < 60L) {
+            return "À l'instant"
+        }
+
+        val today = localNow.toLocalDate()
+        val thenDate = localThen.toLocalDate()
+        val elapsedMinutes = elapsedSeconds / 60L
+
+        if (elapsedMinutes < 60L) {
+            return "Actualisé il y a $elapsedMinutes\u00A0min"
+        }
+
+        val elapsedHours = elapsedMinutes / 60L
+        if (thenDate == today && elapsedHours < 24L) {
+            return "Actualisé il y a $elapsedHours\u00A0h"
+        }
+
+        val timeStr = formatTime24h(localThen.hour, localThen.minute)
+        return when (thenDate) {
+            today.minusDays(1) -> "Actualisé hier à\u00A0$timeStr"
+            else -> "Actualisé le\u00A0${formatDayShortMonthFr(thenDate)} à\u00A0$timeStr"
+        }
+    }
+
     fun formatEpochRelativeFr(
         epochMillis: Long,
         now: ZonedDateTime = nowBlainville(),

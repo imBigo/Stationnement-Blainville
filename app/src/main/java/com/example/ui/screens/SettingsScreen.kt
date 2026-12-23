@@ -185,7 +185,7 @@ fun SettingsScreen(
                 .widthIn(max = 600.dp)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 36.dp),
+                .padding(top = 12.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text(
@@ -465,8 +465,7 @@ internal fun PixelSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .alpha(if (enabled) 1f else 0.48f),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -476,12 +475,14 @@ internal fun PixelSwitchRow(
             tint = if (enabled) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
             },
             modifier = Modifier.size(22.dp),
         )
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .alpha(if (enabled) 1f else 0.62f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
@@ -503,11 +504,12 @@ internal fun PixelSwitchRow(
             enabled = enabled,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                disabledCheckedThumbColor = MaterialTheme.colorScheme.surface,
-                disabledCheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                disabledCheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                disabledCheckedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                disabledCheckedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
+                disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
                 disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledUncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline,
             ),
             modifier = Modifier.testTag(testTag),
         )

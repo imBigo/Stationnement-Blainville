@@ -15,6 +15,7 @@ import com.example.data.network.GitHubUpdateCheckResult
 import com.example.data.network.GitHubUpdateClient
 import com.example.data.repository.ParkingRepository
 import com.example.domain.AppThemeMode
+import com.example.domain.BackgroundServiceDiagnostics
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.DiagnosticInspectionResult
 import com.example.domain.NotificationFilterMode
@@ -36,6 +37,9 @@ data class SettingsUiState(
     val barkSettings: BarkLocalSettings = BarkLocalSettings(),
     val barkRecipients: List<BarkRecipient> = emptyList(),
     val testingRecipientId: Long? = null,
+    val recentlySavedBarkRecipient: BarkRecipient? = null,
+    val backgroundDiagnostics: BackgroundServiceDiagnostics = BackgroundServiceDiagnostics(),
+    val isRepairingSchedule: Boolean = false,
     val diagnosticLogs: List<DiagnosticLogEntity> = emptyList(),
     val inspectionTargetDate: LocalDate = BlainvilleTimeRules.resolveNightContext(
         BlainvilleTimeRules.nowBlainville(),
@@ -45,7 +49,27 @@ data class SettingsUiState(
     val isCheckingGithubUpdate: Boolean = false,
     val githubUpdateResult: GitHubUpdateCheckResult? = null,
     val feedbackMessage: String? = null,
-)
+) {
+    val hasAvailableAppUpdate: Boolean
+        get() {
+            val liveResult = githubUpdateResult
+            if (liveResult is GitHubUpdateCheckResult.Success) {
+                return liveResult.release.isUpdateAvailable
+            }
+            val cachedTag = preferences.cachedLatestReleaseTag ?: return false
+            return GitHubUpdateClient.isRemoteReleaseNewer(
+                remoteTag = cachedTag,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                currentVersionCode = BuildConfig.VERSION_CODE,
+            )
+        }
+
+    val shouldShowUpgradeReleaseNotes: Boolean
+        get() {
+            val lastSeen = preferences.lastSeenAppVersionCode ?: return false
+            return lastSeen < BuildConfig.VERSION_CODE
+        }
+}
 
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
@@ -64,6 +88,9 @@ class SettingsViewModel(
     private val inspectionResultFlow = MutableStateFlow<DiagnosticInspectionResult?>(null)
     private val feedbackMessageFlow = MutableStateFlow<String?>(null)
     private val testingRecipientIdFlow = MutableStateFlow<Long?>(null)
+    private val recentlySavedBarkRecipientFlow = MutableStateFlow<BarkRecipient?>(null)
+    private val backgroundDiagnosticsFlow = MutableStateFlow(BackgroundServiceDiagnostics())
+    private val isRepairingScheduleFlow = MutableStateFlow(false)
     private val isCheckingGithubUpdateFlow = MutableStateFlow(false)
     private val githubUpdateResultFlow = MutableStateFlow<GitHubUpdateCheckResult?>(null)
 
@@ -71,8 +98,9 @@ class SettingsViewModel(
         barkRecipientRepository.settingsFlow,
         barkRecipientRepository.recipientsFlow,
         testingRecipientIdFlow,
-    ) { settings, recipients, testingId ->
-        Triple(settings, recipients, testingId)
+        recentlySavedBarkRecipientFlow,
+    ) { settings, recipients, testingId, recentlySaved ->
+        BarkBundle(settings, recipients, testingId, recentlySaved)
     }
 
     private val diagnosticsUiFlow = combine(
@@ -80,16 +108,18 @@ class SettingsViewModel(
         inspectionDateFlow,
         isInspectingFlow,
         inspectionResultFlow,
-    ) { logs, targetDate, inspecting, result ->
-        DiagnosticsBundle(logs, targetDate, inspecting, result)
+        backgroundDiagnosticsFlow,
+    ) { logs, targetDate, inspecting, result, bgDiag ->
+        DiagnosticsBundle(logs, targetDate, inspecting, result, bgDiag)
     }
 
     private val updateUiFlow = combine(
         isCheckingGithubUpdateFlow,
         githubUpdateResultFlow,
         feedbackMessageFlow,
-    ) { checking, result, feedback ->
-        Triple(checking, result, feedback)
+        isRepairingScheduleFlow,
+    ) { checking, result, feedback, repairing ->
+        UpdateBundle(checking, result, feedback, repairing)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -97,25 +127,93 @@ class SettingsViewModel(
         barkUiFlow,
         diagnosticsUiFlow,
         updateUiFlow,
-    ) { prefs, (barkSettings, barkRecipients, testingId), diag, (checkingUpdate, updateResult, feedback) ->
+    ) { prefs, bark, diag, upd ->
         SettingsUiState(
             preferences = prefs,
-            barkSettings = barkSettings,
-            barkRecipients = barkRecipients,
-            testingRecipientId = testingId,
+            barkSettings = bark.settings,
+            barkRecipients = bark.recipients,
+            testingRecipientId = bark.testingId,
+            recentlySavedBarkRecipient = bark.recentlySaved,
+            backgroundDiagnostics = diag.backgroundDiagnostics,
+            isRepairingSchedule = upd.isRepairingSchedule,
             diagnosticLogs = diag.logs,
             inspectionTargetDate = diag.targetDate,
             isInspectingDate = diag.isInspecting,
             inspectionResult = diag.inspectionResult,
-            isCheckingGithubUpdate = checkingUpdate,
-            githubUpdateResult = updateResult,
-            feedbackMessage = feedback,
+            isCheckingGithubUpdate = upd.checkingUpdate,
+            githubUpdateResult = upd.updateResult,
+            feedbackMessage = upd.feedback,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState(),
     )
+
+    init {
+        refreshBackgroundDiagnostics()
+    }
+
+    fun refreshBackgroundDiagnostics() {
+        viewModelScope.launch {
+            val prefs = preferencesRepository.getPreferences()
+            val barkEnabled = barkRecipientRepository.getSettings().remoteNotificationsEnabled
+            val sysNotif = notificationManager.inspectSystemNotificationStatus()
+            backgroundDiagnosticsFlow.value = workScheduler.inspectWorkManagerDiagnostics(
+                prefs = prefs,
+                remoteNotificationsEnabled = barkEnabled,
+                notificationSystemStatus = sysNotif,
+            )
+        }
+    }
+
+    fun repairBackgroundScheduling() {
+        if (isRepairingScheduleFlow.value) return
+        viewModelScope.launch {
+            isRepairingScheduleFlow.value = true
+            try {
+                val nextRun = workScheduler.repairScheduling()
+                refreshBackgroundDiagnostics()
+                val msg = if (nextRun != null) {
+                    "Planification vérifiée. Prochaine exécution : ${BlainvilleTimeRules.formatFullDateFr(nextRun.toLocalDate())} à ${BlainvilleTimeRules.formatTime24h(nextRun)}."
+                } else {
+                    "Aucune tâche planifiée : les notifications automatiques et Bark sont désactivées."
+                }
+                parkingRepository.log("INFO", "DIAG", msg)
+                feedbackMessageFlow.value = msg
+            } catch (e: Exception) {
+                val msg = "Impossible de réparer la planification : ${e.message ?: e.javaClass.simpleName}"
+                parkingRepository.log("ERROR", "DIAG", msg)
+                feedbackMessageFlow.value = msg
+            } finally {
+                isRepairingScheduleFlow.value = false
+            }
+        }
+    }
+
+    fun scheduleBackgroundDiagnosticTest() {
+        viewModelScope.launch {
+            try {
+                val delaySeconds = workScheduler.scheduleBackgroundDiagnosticTest(
+                    WorkScheduler.DIAGNOSTIC_TEST_MIN_DELAY_SECONDS,
+                )
+                refreshBackgroundDiagnostics()
+                val msg = "Test en arrière-plan planifié dans $delaySeconds secondes (isolé de Bark et de l'historique)."
+                parkingRepository.log("INFO", "DIAG_TEST", msg)
+                feedbackMessageFlow.value = msg
+            } catch (e: Exception) {
+                val msg = "Impossible de planifier le test en arrière-plan : ${e.message ?: e.javaClass.simpleName}"
+                parkingRepository.log("ERROR", "DIAG_TEST", msg)
+                feedbackMessageFlow.value = msg
+            }
+        }
+    }
+
+    fun dismissUpgradeReleaseNotes() {
+        viewModelScope.launch {
+            preferencesRepository.markUpgradeReleaseNotesSeen(BuildConfig.VERSION_CODE)
+        }
+    }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -137,6 +235,7 @@ class SettingsViewModel(
                 parkingRepository.log("INFO", "SETTINGS", "Notifications automatiques désactivées.")
                 feedbackMessageFlow.value = "Notifications automatiques désactivées."
             }
+            refreshBackgroundDiagnostics()
         }
     }
 
@@ -153,6 +252,7 @@ class SettingsViewModel(
             }
             parkingRepository.log("INFO", "SETTINGS", msg)
             feedbackMessageFlow.value = msg
+            refreshBackgroundDiagnostics()
         }
     }
 
@@ -195,6 +295,7 @@ class SettingsViewModel(
             }
             parkingRepository.log("INFO", "BARK", msg)
             feedbackMessageFlow.value = msg
+            refreshBackgroundDiagnostics()
         }
     }
 
@@ -216,13 +317,15 @@ class SettingsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                barkRecipientRepository.addRecipient(
+                val insertedId = barkRecipientRepository.addRecipient(
                     name = name,
                     rawDeviceKey = rawDeviceKey,
                     filterMode = filterMode,
                 )
+                val saved = barkRecipientRepository.getRecipientById(insertedId)
+                recentlySavedBarkRecipientFlow.value = saved
                 parkingRepository.log("INFO", "BARK", "Destinataire Bark ajouté : « ${name.trim()} ».")
-                feedbackMessageFlow.value = "Destinataire « ${name.trim()} » ajouté avec clé chiffrée."
+                feedbackMessageFlow.value = "Destinataire « ${name.trim()} » enregistré avec clé chiffrée."
             } catch (e: Exception) {
                 feedbackMessageFlow.value = e.message ?: "Impossible d'ajouter le destinataire."
             }
@@ -243,6 +346,8 @@ class SettingsViewModel(
                     rawDeviceKey = rawDeviceKey,
                     filterMode = filterMode,
                 )
+                val updated = barkRecipientRepository.getRecipientById(id)
+                recentlySavedBarkRecipientFlow.value = updated
                 parkingRepository.log("INFO", "BARK", "Destinataire Bark mis à jour : « ${name.trim()} ».")
                 feedbackMessageFlow.value = "Destinataire « ${name.trim()} » mis à jour."
             } catch (e: Exception) {
@@ -251,10 +356,17 @@ class SettingsViewModel(
         }
     }
 
+    fun dismissPostSaveBarkTestPrompt() {
+        recentlySavedBarkRecipientFlow.value = null
+    }
+
     fun deleteBarkRecipient(id: Long) {
         viewModelScope.launch {
             val existing = barkRecipientRepository.getRecipientById(id)
             barkRecipientRepository.deleteRecipient(id)
+            if (recentlySavedBarkRecipientFlow.value?.id == id) {
+                recentlySavedBarkRecipientFlow.value = null
+            }
             val label = existing?.name ?: "#$id"
             parkingRepository.log("INFO", "BARK", "Destinataire Bark supprimé : « $label ».")
             feedbackMessageFlow.value = "Destinataire « $label » supprimé."
@@ -285,6 +397,7 @@ class SettingsViewModel(
 
     fun sendBarkTestNotification(recipientId: Long) {
         if (testingRecipientIdFlow.value != null) return
+        recentlySavedBarkRecipientFlow.value = null
         viewModelScope.launch {
             testingRecipientIdFlow.value = recipientId
             try {
@@ -435,11 +548,26 @@ class SettingsViewModel(
         feedbackMessageFlow.value = null
     }
 
+    private data class BarkBundle(
+        val settings: BarkLocalSettings,
+        val recipients: List<BarkRecipient>,
+        val testingId: Long?,
+        val recentlySaved: BarkRecipient?,
+    )
+
     private data class DiagnosticsBundle(
         val logs: List<DiagnosticLogEntity>,
         val targetDate: LocalDate,
         val isInspecting: Boolean,
         val inspectionResult: DiagnosticInspectionResult?,
+        val backgroundDiagnostics: BackgroundServiceDiagnostics,
+    )
+
+    private data class UpdateBundle(
+        val checkingUpdate: Boolean,
+        val updateResult: GitHubUpdateCheckResult?,
+        val feedback: String?,
+        val isRepairingSchedule: Boolean,
     )
 
     companion object {

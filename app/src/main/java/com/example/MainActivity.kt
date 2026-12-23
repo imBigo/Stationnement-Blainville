@@ -14,18 +14,27 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
@@ -33,14 +42,21 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +68,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
@@ -65,6 +84,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.domain.AppThemeMode
 import com.example.ui.components.openAndroidNotificationSettings
+import com.example.ui.components.rememberAnimationsEnabled
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.HistoryScreen
@@ -169,10 +189,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StationnementBlainvilleApp(container: AppContainer) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val animationsEnabled = rememberAnimationsEnabled()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
@@ -194,6 +216,7 @@ fun StationnementBlainvilleApp(container: AppContainer) {
     // Re-check actual Android permission + notification channel status whenever app resumes
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationSystemStatus = container.notificationManager.inspectSystemNotificationStatus()
+        settingsViewModel.refreshBackgroundDiagnostics()
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -201,6 +224,7 @@ fun StationnementBlainvilleApp(container: AppContainer) {
     ) {
         hasRequestedRuntimePermission = true
         notificationSystemStatus = container.notificationManager.inspectSystemNotificationStatus()
+        settingsViewModel.refreshBackgroundDiagnostics()
     }
 
     val authorizeNotifications: () -> Unit = {
@@ -242,6 +266,20 @@ fun StationnementBlainvilleApp(container: AppContainer) {
         }
     }
 
+    // Display release notes ONCE after an application upgrade (never on first installation)
+    if (settingsState.shouldShowUpgradeReleaseNotes) {
+        PostUpgradeReleaseNotesSheet(
+            versionName = BuildConfig.VERSION_NAME,
+            cachedReleaseTag = settingsState.preferences.cachedLatestReleaseTag,
+            cachedReleaseNotes = settingsState.preferences.cachedLatestReleaseNotes,
+            onDismiss = settingsViewModel::dismissUpgradeReleaseNotes,
+        )
+    }
+
+    val navAnimMs = if (animationsEnabled) 200 else 0
+    val barAnimMs = if (animationsEnabled) 160 else 0
+    val hasUpdateBadge = settingsState.hasAvailableAppUpdate
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
 
@@ -251,8 +289,8 @@ fun StationnementBlainvilleApp(container: AppContainer) {
             bottomBar = {
                 AnimatedVisibility(
                     visible = !useNavigationRail && isTopLevelRoute,
-                    enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
-                    exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 2 },
+                    enter = fadeIn(tween(barAnimMs)) + slideInVertically(tween(barAnimMs)) { it / 2 },
+                    exit = fadeOut(tween(barAnimMs)) + slideOutVertically(tween(barAnimMs)) { it / 2 },
                 ) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -260,13 +298,15 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                     ) {
                         APP_DESTINATIONS.forEach { dest ->
                             val selected = currentRoute == dest.route
+                            val showBadge = dest.route == ROUTE_SETTINGS && hasUpdateBadge
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { navigateToTopLevel(dest.route) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
+                                    DestinationNavIcon(
+                                        icon = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        label = dest.label,
+                                        showUpdateBadge = showBadge,
                                     )
                                 },
                                 label = { Text(dest.label) },
@@ -289,13 +329,15 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                         APP_DESTINATIONS.forEach { dest ->
                             val selected = currentRoute == dest.route ||
                                 (dest.route == ROUTE_SETTINGS && currentRoute in SETTINGS_SUB_ROUTES)
+                            val showBadge = dest.route == ROUTE_SETTINGS && hasUpdateBadge
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { navigateToTopLevel(dest.route) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
+                                    DestinationNavIcon(
+                                        icon = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        label = dest.label,
+                                        showUpdateBadge = showBadge,
                                     )
                                 },
                                 label = { Text(dest.label) },
@@ -309,10 +351,18 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                     navController = navController,
                     startDestination = ROUTE_HOME,
                     modifier = Modifier.weight(1f),
-                    enterTransition = { fadeIn(animationSpec = tween(220)) },
-                    exitTransition = { fadeOut(animationSpec = tween(180)) },
-                    popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-                    popExitTransition = { fadeOut(animationSpec = tween(180)) },
+                    enterTransition = {
+                        fadeIn(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
+                    },
+                    exitTransition = {
+                        fadeOut(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
+                    },
+                    popEnterTransition = {
+                        fadeIn(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
+                    },
+                    popExitTransition = {
+                        fadeOut(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
+                    },
                 ) {
                     composable(ROUTE_HOME) {
                         HomeScreen(
@@ -332,6 +382,8 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                             onJumpToToday = historyViewModel::jumpToToday,
                             onLeaveScreen = historyViewModel::resetManualSelectionOnLeave,
                             onDisplayModeChange = historyViewModel::setDisplayMode,
+                            onToggleStatusFilter = historyViewModel::toggleStatusFilter,
+                            onClearStatusFilters = historyViewModel::clearStatusFilters,
                             onRefresh = historyViewModel::refreshHistory,
                         )
                     }
@@ -359,11 +411,20 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                         )
                     }
 
-                    composable(ROUTE_SETTINGS_IPHONE) {
+                    composable(
+                        route = ROUTE_SETTINGS_IPHONE,
+                        enterTransition = {
+                            fadeIn(tween(navAnimMs)) + slideInHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(navAnimMs)) + slideOutHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                    ) {
                         RemoteNotificationsScreen(
                             barkSettings = settingsState.barkSettings,
                             recipients = settingsState.barkRecipients,
                             testingRecipientId = settingsState.testingRecipientId,
+                            recentlySavedRecipient = settingsState.recentlySavedBarkRecipient,
                             feedbackMessage = settingsState.feedbackMessage,
                             onBack = { navController.popBackStack() },
                             onToggleRemoteEnabled = settingsViewModel::setRemoteNotificationsEnabled,
@@ -374,14 +435,26 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                             onToggleRecipientEnabled = settingsViewModel::setBarkRecipientEnabled,
                             onLoadKeyForEdit = settingsViewModel::loadBarkKeyForEdit,
                             onSendTestToRecipient = settingsViewModel::sendBarkTestNotification,
+                            onDismissPostSaveTestPrompt = settingsViewModel::dismissPostSaveBarkTestPrompt,
                             onDismissFeedback = settingsViewModel::clearFeedback,
                         )
                     }
 
-                    composable(ROUTE_SETTINGS_DIAGNOSTICS) {
+                    composable(
+                        route = ROUTE_SETTINGS_DIAGNOSTICS,
+                        enterTransition = {
+                            fadeIn(tween(navAnimMs)) + slideInHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(navAnimMs)) + slideOutHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                    ) {
                         DiagnosticsScreen(
                             uiState = settingsState,
                             onBack = { navController.popBackStack() },
+                            onRefreshDiagnostics = settingsViewModel::refreshBackgroundDiagnostics,
+                            onRepairScheduling = settingsViewModel::repairBackgroundScheduling,
+                            onScheduleBackgroundTest = settingsViewModel::scheduleBackgroundDiagnosticTest,
                             onSendTestNotification = settingsViewModel::sendTestNotification,
                             onSelectInspectionDate = settingsViewModel::selectInspectionDate,
                             onRunDateInspection = settingsViewModel::runDateInspection,
@@ -390,7 +463,15 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                         )
                     }
 
-                    composable(ROUTE_SETTINGS_ABOUT) {
+                    composable(
+                        route = ROUTE_SETTINGS_ABOUT,
+                        enterTransition = {
+                            fadeIn(tween(navAnimMs)) + slideInHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(navAnimMs)) + slideOutHorizontally(tween(navAnimMs)) { it / 10 }
+                        },
+                    ) {
                         AboutScreen(
                             preferences = settingsState.preferences,
                             isCheckingGithubUpdate = settingsState.isCheckingGithubUpdate,
@@ -403,6 +484,96 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationNavIcon(
+    icon: ImageVector,
+    label: String,
+    showUpdateBadge: Boolean,
+) {
+    if (showUpdateBadge) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .semantics { contentDescription = "Mise à jour disponible" }
+                        .testTag("settings_update_badge"),
+                )
+            },
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+            )
+        }
+    } else {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PostUpgradeReleaseNotesSheet(
+    versionName: String,
+    cachedReleaseTag: String?,
+    cachedReleaseNotes: String?,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cleanCachedTag = cachedReleaseTag?.trim()?.removePrefix("v")?.removePrefix("V")
+    val notesBody = if (cleanCachedTag == versionName && !cachedReleaseNotes.isNullOrBlank()) {
+        cachedReleaseNotes
+    } else {
+        "• Calendrier d'historique modernisé avec vue thermique, filtres cliquables et balayage entre les mois.\n" +
+            "• Distinction claire entre période terminée, en vigueur et prochaine nuit (heure de Montréal).\n" +
+            "• Amélioration de la configuration iPhone (Bark) : partage du lien App Store, bouton Coller et test guidé.\n" +
+            "• Diagnostics WorkManager en temps réel avec réparation de planification et test arrière-plan isolé."
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.testTag("post_upgrade_release_notes_sheet"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "Nouveautés · Version $versionName",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Text(
+                text = notesBody,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("post_upgrade_release_notes_dismiss_button"),
+            ) {
+                Text("Continuer")
             }
         }
     }

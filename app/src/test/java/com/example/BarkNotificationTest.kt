@@ -545,6 +545,46 @@ class BarkNotificationTest {
         )
     }
 
+    @Test
+    fun `duplicate Bark device key is rejected on add and update including URL equivalent`() = runTest {
+        val rawKey = "UniqueBarkDeviceKey12345"
+        val firstId = repository.addRecipient("iPhone Principal", rawKey, NotificationFilterMode.ALL_NIGHTS)
+        val secondId = repository.addRecipient("iPhone Secondaire", "AnotherValidKey987654", NotificationFilterMode.PROHIBITED_ONLY)
+
+        // Attempting to add the exact same raw key must fail
+        var rejectedRawDuplicate = false
+        try {
+            repository.addRecipient("Doublon", rawKey, NotificationFilterMode.ALL_NIGHTS)
+        } catch (_: IllegalArgumentException) {
+            rejectedRawDuplicate = true
+        }
+        assertTrue("Duplicate raw Bark key must be rejected", rejectedRawDuplicate)
+
+        // Attempting to add the same key wrapped in a Bark URL must also fail
+        var rejectedUrlDuplicate = false
+        try {
+            repository.addRecipient("Doublon URL", "https://api.day.app/$rawKey", NotificationFilterMode.ALL_NIGHTS)
+        } catch (_: IllegalArgumentException) {
+            rejectedUrlDuplicate = true
+        }
+        assertTrue("Duplicate Bark URL resolving to same key must be rejected", rejectedUrlDuplicate)
+
+        // Updating the second recipient to reuse the first recipient's key must fail
+        var rejectedUpdateDuplicate = false
+        try {
+            repository.updateRecipient(secondId, "iPhone Secondaire", rawKey, NotificationFilterMode.ALL_NIGHTS)
+        } catch (_: IllegalArgumentException) {
+            rejectedUpdateDuplicate = true
+        }
+        assertTrue("Updating another recipient to an existing Bark key must be rejected", rejectedUpdateDuplicate)
+
+        // Updating the FIRST recipient while keeping its own key must succeed
+        repository.updateRecipient(firstId, "iPhone Renommé", rawKey, NotificationFilterMode.PROHIBITED_AND_PARTIAL)
+        val updated = repository.getRecipientById(firstId)
+        assertEquals("iPhone Renommé", updated?.name)
+        assertEquals(NotificationFilterMode.PROHIBITED_AND_PARTIAL, updated?.filterMode)
+    }
+
     private fun mockedOkHttp(code: Int, jsonBody: String): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(
             Interceptor { chain ->

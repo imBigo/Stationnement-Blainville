@@ -104,6 +104,7 @@ class StationnementApplication : Application(), androidx.work.Configuration.Prov
         appScope.launch {
             runCatching {
                 container.preferencesRepository.migrateGithubRepoIfNeeded()
+                container.preferencesRepository.initializeVersionTrackingIfFirstInstall(BuildConfig.VERSION_CODE)
                 val prefs = container.preferencesRepository.getPreferences()
                 val barkSettings = container.barkRecipientRepository.getSettings()
                 if ((prefs.notificationsEnabled || barkSettings.remoteNotificationsEnabled) &&

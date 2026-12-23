@@ -34,6 +34,7 @@ class DailyParkingCheckWorker(
             val nightContext = BlainvilleTimeRules.resolveNightContext(now)
 
             if (nightContext.phase == NightPhase.OFF_SEASON) {
+                prefsRepo.clearBackgroundError()
                 repository.log("INFO", "WORKER", "Hors saison hivernale — aucune vérification requise.")
                 container.updateAllWidgets()
                 Result.success()
@@ -58,6 +59,7 @@ class DailyParkingCheckWorker(
 
                 val currentState = outcome.resolvedState
                 if (outcome.confirmedForTargetNight && currentState.status.isConfirmedOfficial) {
+                    prefsRepo.clearBackgroundError()
                     // Valid status obtained -> stop retrying and cancel fallback reminder
                     scheduler.cancelRetriesAndFallback()
 
@@ -119,6 +121,12 @@ class DailyParkingCheckWorker(
                         }
                     }
                 } else {
+                    if (!outcome.networkSucceeded || !outcome.errorMessage.isNullOrBlank()) {
+                        prefsRepo.recordBackgroundError(
+                            message = outcome.errorMessage ?: "Statut non confirmé pour $targetDate.",
+                            epochMillis = System.currentTimeMillis(),
+                        )
+                    }
                     // Missing target date or fetch/parse error -> schedule next retry slot
                     val nextRetry = scheduler.scheduleNextRetry(targetDate, now)
                     if (nextRetry != null) {
@@ -138,6 +146,10 @@ class DailyParkingCheckWorker(
                 Result.success()
             }
         } catch (e: Exception) {
+            prefsRepo.recordBackgroundError(
+                message = "Erreur inattendue en arrière-plan : ${e.message ?: e.javaClass.simpleName}",
+                epochMillis = System.currentTimeMillis(),
+            )
             repository.log("ERROR", "WORKER", "Exception inattendue : ${e.message}")
             Result.success()
         } finally {

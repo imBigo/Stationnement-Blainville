@@ -47,8 +47,8 @@ enum class ParkingStatus(
     ),
     PENDING_PUBLICATION(
         officialCodeLabel = "EN ATTENTE DE PUBLICATION",
-        displayTitle = "En attente de publication",
-        streetSideHeadline = "Publication dès 17 h",
+        displayTitle = "En attente",
+        streetSideHeadline = "Résultat disponible dès 17 h",
         compactSideLabel = "DÈS 17 H",
         isConfirmedOfficial = false,
     ),
@@ -164,6 +164,26 @@ enum class AppThemeMode(val labelFr: String) {
     }
 }
 
+enum class ServiceHealthLevel(val labelFr: String) {
+    ACTIVE("Service actif"),
+    CHECK_CONFIG("Configuration à vérifier"),
+    NOT_SCHEDULED("Service non planifié"),
+    DISABLED("Service désactivé"),
+}
+
+data class BackgroundServiceDiagnostics(
+    val healthLevel: ServiceHealthLevel = ServiceHealthLevel.DISABLED,
+    val healthSummaryFr: String = "Les notifications automatiques sont désactivées.",
+    val expectedExecutionEpochMillis: Long? = null,
+    val dailyWorkStateLabelFr: String = "Aucune tâche planifiée",
+    val retryWorkStateLabelFr: String = "Aucune reprise active",
+    val fallbackWorkStateLabelFr: String = "Aucun rappel planifié",
+    val diagnosticTestWorkStateLabelFr: String = "Aucun test en cours",
+    val hasActiveDailyWork: Boolean = false,
+    val isDiagnosticTestPending: Boolean = false,
+    val inspectedAtEpochMillis: Long = 0L,
+)
+
 data class UserPreferences(
     val notificationsEnabled: Boolean = true,
     val dailyCheckHour: Int = 17,
@@ -171,13 +191,21 @@ data class UserPreferences(
     val notificationFilterMode: NotificationFilterMode = NotificationFilterMode.ALL_NIGHTS,
     val failureNotificationsEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val historyDisplayMode: String = "CALENDAR",
     val lastNotifiedDateIso: String? = null,
     val lastNotifiedStatus: String? = null,
+    val lastAndroidNotificationEpochMillis: Long? = null,
     val lastFallbackNotifiedDateIso: String? = null,
     val lastBackgroundRunEpochMillis: Long? = null,
     val lastSuccessfulFetchEpochMillis: Long? = null,
     val nextScheduledRunEpochMillis: Long? = null,
     val lastErrorMessage: String? = null,
+    val lastBackgroundErrorMessage: String? = null,
+    val lastBackgroundErrorEpochMillis: Long? = null,
+    val lastDiagnosticTestEpochMillis: Long? = null,
+    val lastDiagnosticTestMessage: String? = null,
+    val lastDiagnosticTestSucceeded: Boolean? = null,
+    val lastSeenAppVersionCode: Int? = null,
     val githubRepoSlug: String = com.example.BuildConfig.DEFAULT_GITHUB_REPO,
     val autoUpdateChecksEnabled: Boolean = true,
     val lastUpdateCheckEpochMillis: Long? = null,

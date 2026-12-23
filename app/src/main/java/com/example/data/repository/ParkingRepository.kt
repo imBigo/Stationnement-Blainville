@@ -107,7 +107,6 @@ class ParkingRepository(
                 } else {
                     val fallbackStatus = if (
                         nightContext.phase == NightPhase.EVENING_PUBLISHED_WINDOW &&
-                        nightContext.evaluatedAt.hour < 19 &&
                         prefs.lastErrorMessage == null
                     ) {
                         ParkingStatus.PENDING_PUBLICATION

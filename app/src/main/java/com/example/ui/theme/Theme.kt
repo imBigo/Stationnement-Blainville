@@ -90,6 +90,9 @@ fun statusPaletteFor(status: ParkingStatus, isDark: Boolean): StatusPalette = wh
     ParkingStatus.UNAVAILABLE -> if (isDark) UnavailableDark else UnavailableLight
 }
 
+fun historyHeatmapPaletteFor(isDark: Boolean): HistoryHeatmapPalette =
+    if (isDark) HistoryHeatmapDark else HistoryHeatmapLight
+
 @Composable
 fun StationnementBlainvilleTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,

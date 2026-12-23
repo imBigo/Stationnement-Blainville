@@ -210,12 +210,54 @@ class ParkingNotificationManager(private val context: Context) {
         }
     }
 
+    /**
+     * Posts a clearly identified diagnostic test notification triggered by the isolated
+     * background diagnostic worker. Does not affect parking notification deduplication or Bark.
+     */
+    fun showBackgroundDiagnosticTestNotification(executedAtEpochMillis: Long): Boolean {
+        ensureChannelsCreated()
+        val sysStatus = inspectSystemNotificationStatus()
+        if (!sysStatus.hasRuntimePermission || !sysStatus.areAppNotificationsEnabled) return false
+
+        val timeStr = BlainvilleTimeRules.formatEpochTimeShortFr(executedAtEpochMillis)
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openAppPendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_BG_DIAGNOSTIC_TEST,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS_ID)
+            .setSmallIcon(R.drawable.ic_stat_parking)
+            .setContentTitle("[Test arrière-plan] Exécution réussie")
+            .setContentText("Tâche WorkManager exécutée à $timeStr. Aucun impact sur le stationnement ni sur iPhone.")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "Tâche de diagnostic WorkManager exécutée avec succès à $timeStr.\nAucune donnée de stationnement ni aucune notification iPhone (Bark) n'a été modifiée.",
+                ),
+            )
+            .setContentIntent(openAppPendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        return try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_BG_DIAGNOSTIC_TEST, builder.build())
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     companion object {
         const val CHANNEL_STATUS_ID = "blainville_parking_status"
         const val CHANNEL_ALERTS_ID = "blainville_parking_alerts"
         const val CHANNEL_UPDATES_ID = "blainville_app_updates"
         private const val NOTIFICATION_ID_DAILY = 1001
         private const val NOTIFICATION_ID_UPDATE = 1050
+        private const val NOTIFICATION_ID_BG_DIAGNOSTIC_TEST = 1098
         private const val NOTIFICATION_ID_TEST = 1099
 
         fun buildContent(

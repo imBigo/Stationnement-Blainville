@@ -53,7 +53,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,19 +71,23 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.network.BlainvilleWebClient
 import com.example.domain.BlainvilleTimeRules
+import com.example.domain.NightPhase
 import com.example.domain.ParkingStatus
 import com.example.domain.ResolvedParkingState
 import com.example.notifications.NotificationSystemStatus
 import com.example.ui.components.openExternalUrl
+import com.example.ui.components.rememberAnimationsEnabled
 import com.example.ui.components.statusIconFor
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.statusPaletteFor
 import com.example.ui.viewmodel.HomeUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,11 +101,32 @@ fun HomeScreen(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val isDark = LocalIsDarkTheme.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val scrollState = rememberScrollState()
 
     var showDetailsSheet by remember { mutableStateOf(false) }
+    var relativeClockTick by remember { mutableLongStateOf(0L) }
 
-    val spinDegrees = if (uiState.isRefreshing) {
+    // Subtle haptic feedback when a manual refresh completes
+    LaunchedEffect(uiState.manualRefreshCompletionCounter) {
+        if (uiState.manualRefreshCompletionCounter > 0) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    // Keep relative refresh timestamp fresh while screen stays visible
+    val lastFetchEpoch = uiState.preferences.lastSuccessfulFetchEpochMillis
+        ?: uiState.resolvedState?.verifiedAtEpochMillis
+    LaunchedEffect(lastFetchEpoch) {
+        if (lastFetchEpoch != null) {
+            while (true) {
+                delay(60_000L)
+                relativeClockTick++
+            }
+        }
+    }
+
+    val spinDegrees = if (uiState.isRefreshing && animationsEnabled) {
         val infiniteTransition = rememberInfiniteTransition(label = "refresh_spin")
         val animated by infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -262,31 +289,35 @@ fun HomeScreen(
                     }
                 }
 
-                // Dynamically distribute space so the hero card sits comfortably centered
-                Spacer(modifier = Modifier.weight(0.85f, fill = true))
-                Spacer(modifier = Modifier.height(16.dp))
+                // Dynamically distribute space with balanced vertical proportions across screen heights
+                val cardVerticalPadding = if (minViewportHeight >= 660.dp) 40.dp else 30.dp
+                Spacer(modifier = Modifier.weight(0.55f, fill = true))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Visually dominant single status card with smooth 250ms state transitions
+                // Visually dominant single status card with smooth 250ms state transitions (respecting reduced motion)
+                val enterDuration = if (animationsEnabled) 250 else 0
+                val exitDuration = if (animationsEnabled) 200 else 0
                 AnimatedContent(
                     targetState = uiState.resolvedState,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(250, easing = FastOutSlowInEasing)) +
+                        (fadeIn(animationSpec = tween(enterDuration, easing = FastOutSlowInEasing)) +
                             scaleIn(
-                                initialScale = 0.985f,
-                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                initialScale = if (animationsEnabled) 0.985f else 1f,
+                                animationSpec = tween(enterDuration, easing = FastOutSlowInEasing),
                             )) togetherWith fadeOut(
-                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            animationSpec = tween(exitDuration, easing = FastOutSlowInEasing),
                         )
                     },
                     label = "hero_status_transition",
                 ) { resolved ->
                     if (resolved == null) {
-                        HeroSkeletonCard()
+                        HeroSkeletonCard(animationsEnabled = animationsEnabled)
                     } else {
                         HeroStatusCard(
                             state = resolved,
                             isDark = isDark,
                             isRefreshing = uiState.isRefreshing,
+                            cardVerticalPadding = cardVerticalPadding,
                             onRetry = onRefresh,
                             onOpenExcludedStreets = {
                                 openExternalUrl(context, BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS)
@@ -295,7 +326,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // Subtle failure chip when cached status is still shown for tonight after a failed refresh
                 AnimatedVisibility(
@@ -337,15 +368,15 @@ fun HomeScreen(
                     }
                 }
 
-                // Simplified single-line verification timestamp + Details info icon
-                val lastFetch = uiState.preferences.lastSuccessfulFetchEpochMillis
-                    ?: uiState.resolvedState?.verifiedAtEpochMillis
-                val verificationText = if (lastFetch != null) {
-                    "Actualisé ${BlainvilleTimeRules.formatEpochRelativeFr(lastFetch)}"
-                } else if (uiState.isRefreshing) {
-                    "Vérification en cours…"
-                } else {
-                    "Non actualisé"
+                // Simplified single-line relative verification timestamp + Details info icon
+                val verificationText = remember(lastFetchEpoch, uiState.isRefreshing, relativeClockTick) {
+                    if (lastFetchEpoch != null) {
+                        BlainvilleTimeRules.formatRefreshTimestampFr(lastFetchEpoch)
+                    } else if (uiState.isRefreshing) {
+                        "Vérification en cours…"
+                    } else {
+                        "Non actualisé"
+                    }
                 }
 
                 Row(
@@ -373,8 +404,8 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1.15f, fill = true))
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.weight(0.85f, fill = true))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Subtle official website link with external link icon
                 TextButton(
@@ -404,6 +435,7 @@ private fun HeroStatusCard(
     state: ResolvedParkingState,
     isDark: Boolean,
     isRefreshing: Boolean,
+    cardVerticalPadding: Dp,
     onRetry: () -> Unit,
     onOpenExcludedStreets: () -> Unit,
 ) {
@@ -437,7 +469,7 @@ private fun HeroStatusCard(
         -> "Autorisé partiellement"
 
         ParkingStatus.PROHIBITED -> "Stationnement interdit"
-        ParkingStatus.PENDING_PUBLICATION -> "En attente de publication"
+        ParkingStatus.PENDING_PUBLICATION -> "En attente"
         ParkingStatus.OFF_SEASON -> "Hors saison"
         ParkingStatus.UNAVAILABLE -> if (state.isConnectionFailure) {
             "Connexion indisponible"
@@ -459,7 +491,7 @@ private fun HeroStatusCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(backgroundBrush)
-                .padding(horizontal = 24.dp, vertical = 34.dp),
+                .padding(horizontal = 24.dp, vertical = cardVerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Hero status icon
@@ -524,9 +556,14 @@ private fun HeroStatusCard(
                 }
 
                 ParkingStatus.PENDING_PUBLICATION -> {
+                    val pendingSubtitle = if (state.phase == NightPhase.EVENING_PUBLISHED_WINDOW) {
+                        "Publication municipale en attente"
+                    } else {
+                        "Résultat disponible dès 17\u00A0h"
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Publication dès 17\u00A0h",
+                        text = pendingSubtitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.accent,
@@ -622,17 +659,22 @@ private fun HeroStatusCard(
 }
 
 @Composable
-private fun HeroSkeletonCard() {
-    val infiniteTransition = rememberInfiniteTransition(label = "skeleton_pulse")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.70f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "skeleton_alpha",
-    )
+private fun HeroSkeletonCard(animationsEnabled: Boolean = true) {
+    val alpha = if (animationsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "skeleton_pulse")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.70f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "skeleton_alpha",
+        )
+        animated
+    } else {
+        0.5f
+    }
     val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.14f)
 
     Surface(

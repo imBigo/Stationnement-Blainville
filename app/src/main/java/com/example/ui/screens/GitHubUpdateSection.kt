@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.network.GitHubReleaseInfo
@@ -355,6 +357,7 @@ fun GitHubUpdateSection(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalButton(
                     onClick = onCheckForUpdate,
@@ -362,6 +365,7 @@ fun GitHubUpdateSection(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("github_check_update_button"),
                 ) {
                     if (isChecking) {
@@ -376,17 +380,27 @@ fun GitHubUpdateSection(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isChecking) "Vérification…" else "Vérifier les mises à jour")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isChecking) "Vérification…" else "Vérifier",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 if (activeRelease != null && !activeRelease.isUpdateAvailable) {
                     OutlinedButton(
                         onClick = { showReleaseNotesSheet = true },
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.testTag("github_release_notes_button"),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("github_release_notes_button"),
                     ) {
-                        Text("Nouveautés")
+                        Text(
+                            text = "Nouveautés",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

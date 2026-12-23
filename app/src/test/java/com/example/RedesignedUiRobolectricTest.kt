@@ -479,5 +479,269 @@ class RedesignedUiRobolectricTest {
         composeRule.onNodeWithTag("github_update_error_box").assertExists()
         composeRule.onNodeWithText("Impossible de joindre GitHub pour le moment.").assertExists()
         composeRule.onNodeWithTag("github_up_to_date_label").assertDoesNotExist()
+        composeRule.onNodeWithText("Vérifier").assertExists()
+    }
+
+    @Test
+    fun homeScreen_pendingStates_showSimplifiedCopyBeforeAndAfter17h() {
+        val pendingBefore17h = ResolvedParkingState(
+            targetDate = LocalDate.of(2026, 12, 24),
+            status = ParkingStatus.PENDING_PUBLICATION,
+            rawMunicipalText = null,
+            phase = NightPhase.POST_WINDOW_WAITING_PUBLICATION,
+            nextSeasonStartDate = null,
+            previousEndedDate = LocalDate.of(2026, 12, 23),
+            expectedPublicationTime = null,
+            verifiedAtEpochMillis = System.currentTimeMillis(),
+            isFromCache = false,
+            errorMessage = null,
+        )
+
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                HomeScreen(
+                    uiState = HomeUiState(resolvedState = pendingBefore17h),
+                    notificationSystemStatus = grantedNotificationStatus,
+                    onAuthorizeNotifications = {},
+                    onRefresh = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("En attente").assertExists()
+        composeRule.onNodeWithText("Résultat disponible dès 17\u00A0h").assertExists()
+        composeRule.onNodeWithText("À l'instant").assertExists()
+    }
+
+    @Test
+    fun homeScreen_pendingAfter17h_showsMunicipalPublicationWaitingMessage() {
+        val pendingAfter17h = ResolvedParkingState(
+            targetDate = LocalDate.of(2026, 12, 24),
+            status = ParkingStatus.PENDING_PUBLICATION,
+            rawMunicipalText = null,
+            phase = NightPhase.EVENING_PUBLISHED_WINDOW,
+            nextSeasonStartDate = null,
+            previousEndedDate = null,
+            expectedPublicationTime = null,
+            verifiedAtEpochMillis = System.currentTimeMillis(),
+            isFromCache = false,
+            errorMessage = null,
+        )
+
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                HomeScreen(
+                    uiState = HomeUiState(resolvedState = pendingAfter17h),
+                    notificationSystemStatus = grantedNotificationStatus,
+                    onAuthorizeNotifications = {},
+                    onRefresh = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("En attente").assertExists()
+        composeRule.onNodeWithText("Publication municipale en attente").assertExists()
+    }
+
+    @Test
+    fun historyScreen_heatmap29Authorized1Prohibited_andClickableStatsFilters() {
+        val month = YearMonth.of(2026, 12)
+        val prohibitedDay = LocalDate.of(2026, 12, 23)
+        val records = (1..30).associate { day ->
+            val date = month.atDay(day)
+            val status = when {
+                date == prohibitedDay -> ParkingStatus.PROHIBITED
+                day % 2 == 0 -> ParkingStatus.AUTHORIZED_EVEN
+                else -> ParkingStatus.AUTHORIZED_ODD
+            }
+            date to ParkingRecordEntity(
+                dateIso = date.toString(),
+                status = status.name,
+                rawStatusText = status.displayTitle,
+                rawDateText = "$day décembre 2026",
+                updatedAtEpochMillis = 1_798_000_000_000L,
+            )
+        }
+        var toggledFilter: com.example.ui.viewmodel.HistoryStatusFilter? = null
+        val dec23Morning = java.time.ZonedDateTime.of(
+            2026, 12, 23, 8, 13, 0, 0,
+            com.example.domain.BlainvilleTimeRules.BLAINVILLE_ZONE,
+        )
+
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                HistoryScreen(
+                    uiState = HistoryUiState(
+                        selectedMonth = month,
+                        selectedDate = prohibitedDay,
+                        todayDate = prohibitedDay,
+                        upcomingRestrictionDate = LocalDate.of(2026, 12, 24),
+                        evaluatedNow = dec23Morning,
+                        isViewingDefaultMonth = true,
+                        displayMode = HistoryDisplayMode.CALENDAR,
+                        monthRecordsByDate = records,
+                        monthRecordsList = records.values.toList(),
+                        allRecordsCount = records.size,
+                        summary = MonthlySummaryStats(
+                            authorizedCount = 29,
+                            partialCount = 0,
+                            prohibitedCount = 1,
+                        ),
+                    ),
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onJumpToToday = {},
+                    onSelectDate = {},
+                    onDisplayModeChange = {},
+                    onToggleStatusFilter = { toggledFilter = it },
+                    onRefresh = {},
+                    onLeaveScreen = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("calendar_day_2026-12-23").assertExists()
+        composeRule.onNodeWithText("29 autorisées").assertExists()
+        composeRule.onNodeWithText("1 interdite").assertExists()
+        composeRule.onNodeWithText("Nuit du 22 au 23 décembre").assertExists()
+        composeRule.onNodeWithText("Interdit · Période terminée").assertExists()
+
+        // Tapping the prohibited stat chip triggers filter toggle
+        composeRule.onNodeWithTag("history_stat_prohibited").performClick()
+        composeRule.waitForIdle()
+        assertTrue(toggledFilter == com.example.ui.viewmodel.HistoryStatusFilter.PROHIBITED)
+    }
+
+    @Test
+    fun remoteNotificationsScreen_showsShareToIphonePasteButtonAndPostSaveTestPrompt() {
+        val savedRecipient = com.example.data.bark.BarkRecipient(
+            id = 42L,
+            localUuid = "uuid-42",
+            name = "iPhone Alex",
+            maskedKeyPreview = "••••••••5678",
+            enabled = true,
+            filterMode = NotificationFilterMode.ALL_NIGHTS,
+            lastAcceptedAtEpochMillis = null,
+            lastErrorMessage = null,
+            lastErrorAtEpochMillis = null,
+            updatedAtEpochMillis = 1_798_000_000_000L,
+        )
+        var testTriggeredForId: Long? = null
+
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RemoteNotificationsScreen(
+                    barkSettings = BarkLocalSettings(remoteNotificationsEnabled = true),
+                    recipients = emptyList(),
+                    testingRecipientId = null,
+                    recentlySavedRecipient = savedRecipient,
+                    feedbackMessage = null,
+                    onBack = {},
+                    onToggleRemoteEnabled = {},
+                    onToggleRemoteFailureWarnings = {},
+                    onAddRecipient = { _, _, _ -> },
+                    onUpdateRecipient = { _, _, _, _ -> },
+                    onDeleteRecipient = {},
+                    onToggleRecipientEnabled = { _, _ -> },
+                    onLoadKeyForEdit = { _, _ -> },
+                    onSendTestToRecipient = { testTriggeredForId = it },
+                    onDismissPostSaveTestPrompt = {},
+                    onDismissFeedback = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Post-save explicit confirmation prompt appears and triggers test on confirmation
+        composeRule.onNodeWithTag("bark_post_save_test_dialog").assertExists()
+        composeRule.onNodeWithText("Envoyer une notification de test").assertExists()
+        composeRule.onNodeWithTag("bark_confirm_post_save_test_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(testTriggeredForId == 42L)
+    }
+
+    @Test
+    fun remoteNotificationsScreen_guideShowsShareToIphonePrimaryButtonAndEditorHasPasteButton() {
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RemoteNotificationsScreen(
+                    barkSettings = BarkLocalSettings(remoteNotificationsEnabled = false),
+                    recipients = emptyList(),
+                    testingRecipientId = null,
+                    feedbackMessage = null,
+                    onBack = {},
+                    onToggleRemoteEnabled = {},
+                    onToggleRemoteFailureWarnings = {},
+                    onAddRecipient = { _, _, _ -> },
+                    onUpdateRecipient = { _, _, _, _ -> },
+                    onDeleteRecipient = {},
+                    onToggleRecipientEnabled = { _, _ -> },
+                    onLoadKeyForEdit = { _, _ -> },
+                    onSendTestToRecipient = {},
+                    onDismissFeedback = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("bark_setup_guide_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bark_share_iphone_link_button").assertExists()
+        composeRule.onNodeWithText("Envoyer le lien à l'iPhone").assertExists()
+        composeRule.onNodeWithTag("bark_app_store_button").assertExists()
+
+        // Open add-recipient sheet -> explicit Paste button exists beside key field
+        composeRule.onNodeWithTag("bark_setup_guide_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("add_bark_recipient_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bark_paste_key_button").assertExists()
+    }
+
+    @Test
+    fun diagnosticsScreen_rendersHealthCardRepairAndIsolatedBackgroundTestActions() {
+        var repairClicked = false
+        var bgTestClicked = false
+
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                com.example.ui.screens.DiagnosticsScreen(
+                    uiState = SettingsUiState(
+                        preferences = UserPreferences(notificationsEnabled = true),
+                        backgroundDiagnostics = com.example.domain.BackgroundServiceDiagnostics(
+                            healthLevel = com.example.domain.ServiceHealthLevel.ACTIVE,
+                            healthSummaryFr = "Vérification quotidienne active et planifiée dans WorkManager.",
+                            expectedExecutionEpochMillis = 1_798_000_000_000L,
+                            dailyWorkStateLabelFr = "Planifiée (ENQUEUED)",
+                            hasActiveDailyWork = true,
+                        ),
+                    ),
+                    onBack = {},
+                    onRefreshDiagnostics = {},
+                    onRepairScheduling = { repairClicked = true },
+                    onScheduleBackgroundTest = { bgTestClicked = true },
+                    onSendTestNotification = {},
+                    onSelectInspectionDate = {},
+                    onRunDateInspection = {},
+                    onClearLogs = {},
+                    onDismissFeedback = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("diagnostics_health_card").assertExists()
+        composeRule.onNodeWithText("Service actif").assertExists()
+        composeRule.onNodeWithText("Planifiée (ENQUEUED)").assertExists()
+
+        composeRule.onNodeWithTag("repair_scheduling_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("test_background_worker_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(repairClicked)
+        assertTrue(bgTestClicked)
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.local.ParkingRecordEntity
+import com.example.data.local.PreferencesRepository
 import com.example.data.repository.ParkingRepository
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.ParkingStatus
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -20,7 +23,24 @@ import java.time.ZonedDateTime
 
 enum class HistoryDisplayMode {
     CALENDAR,
-    LIST,
+    LIST;
+
+    companion object {
+        fun fromNameOrDefault(name: String?): HistoryDisplayMode =
+            if (name == LIST.name) LIST else CALENDAR
+    }
+}
+
+enum class HistoryStatusFilter {
+    AUTHORIZED,
+    PARTIAL,
+    PROHIBITED;
+
+    fun matches(status: ParkingStatus): Boolean = when (this) {
+        AUTHORIZED -> status.isAuthorized
+        PARTIAL -> status.isPartiallyAuthorized
+        PROHIBITED -> status.isProhibited
+    }
 }
 
 data class MonthlySummaryStats(
@@ -36,8 +56,10 @@ data class HistoryUiState(
     val upcomingRestrictionDate: LocalDate = BlainvilleTimeRules.resolveNightContext(
         BlainvilleTimeRules.nowBlainville(),
     ).targetRestrictionDate,
+    val evaluatedNow: ZonedDateTime = BlainvilleTimeRules.nowBlainville(),
     val isViewingDefaultMonth: Boolean = true,
     val displayMode: HistoryDisplayMode = HistoryDisplayMode.CALENDAR,
+    val activeFilters: Set<HistoryStatusFilter> = emptySet(),
     val monthRecordsByDate: Map<LocalDate, ParkingRecordEntity> = emptyMap(),
     val monthRecordsList: List<ParkingRecordEntity> = emptyList(),
     val allRecordsCount: Int = 0,
@@ -46,6 +68,22 @@ data class HistoryUiState(
 ) {
     val selectedRecord: ParkingRecordEntity?
         get() = selectedDate?.let { monthRecordsByDate[it] }
+
+    val filteredMonthRecordsList: List<ParkingRecordEntity>
+        get() = if (activeFilters.isEmpty()) {
+            monthRecordsList
+        } else {
+            monthRecordsList.filter { record ->
+                val status = record.toParkingStatus()
+                activeFilters.any { it.matches(status) }
+            }
+        }
+
+    fun matchesActiveFilters(status: ParkingStatus?): Boolean {
+        if (activeFilters.isEmpty()) return true
+        if (status == null || !status.isConfirmedOfficial) return false
+        return activeFilters.any { it.matches(status) }
+    }
 }
 
 private data class HistorySelectionState(
@@ -56,19 +94,33 @@ private data class HistorySelectionState(
 
 class HistoryViewModel(
     private val repository: ParkingRepository,
+    private val preferencesRepository: PreferencesRepository? = null,
     private val nowProvider: () -> ZonedDateTime = { BlainvilleTimeRules.nowBlainville() },
 ) : ViewModel() {
 
     private val selectionFlow = MutableStateFlow(HistorySelectionState())
     private val displayModeFlow = MutableStateFlow(HistoryDisplayMode.CALENDAR)
+    private val activeFiltersFlow = MutableStateFlow<Set<HistoryStatusFilter>>(emptySet())
     private val isRefreshingFlow = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            repository.preferencesFlow
+                .map { HistoryDisplayMode.fromNameOrDefault(it.historyDisplayMode) }
+                .distinctUntilChanged()
+                .collect { persistedMode ->
+                    displayModeFlow.value = persistedMode
+                }
+        }
+    }
 
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.allHistoryFlow,
         selectionFlow,
         displayModeFlow,
+        activeFiltersFlow,
         isRefreshingFlow,
-    ) { allRecords, selection, mode, refreshing ->
+    ) { allRecords, selection, mode, filters, refreshing ->
         val now = nowProvider().withZoneSameInstant(BlainvilleTimeRules.BLAINVILLE_ZONE)
         val today = now.toLocalDate()
         val nightContext = BlainvilleTimeRules.resolveNightContext(now)
@@ -128,8 +180,10 @@ class HistoryViewModel(
             selectedDate = effectiveDate,
             todayDate = today,
             upcomingRestrictionDate = upcomingDate,
+            evaluatedNow = now,
             isViewingDefaultMonth = effectiveMonth == defaultMonth,
             displayMode = mode,
+            activeFilters = filters,
             monthRecordsByDate = byDate,
             monthRecordsList = inMonth,
             allRecordsCount = confirmedRecords.size,
@@ -188,6 +242,22 @@ class HistoryViewModel(
 
     fun setDisplayMode(mode: HistoryDisplayMode) {
         displayModeFlow.value = mode
+        viewModelScope.launch {
+            preferencesRepository?.setHistoryDisplayMode(mode.name)
+        }
+    }
+
+    fun toggleStatusFilter(filter: HistoryStatusFilter) {
+        val current = activeFiltersFlow.value
+        activeFiltersFlow.value = if (filter in current) {
+            current - filter
+        } else {
+            current + filter
+        }
+    }
+
+    fun clearStatusFilters() {
+        activeFiltersFlow.value = emptySet()
     }
 
     fun refreshHistory() {
@@ -207,7 +277,10 @@ class HistoryViewModel(
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return HistoryViewModel(container.parkingRepository) as T
+                    return HistoryViewModel(
+                        repository = container.parkingRepository,
+                        preferencesRepository = container.preferencesRepository,
+                    ) as T
                 }
             }
     }

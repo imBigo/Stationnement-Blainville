@@ -78,6 +78,21 @@ class BarkRecipientRepository(
         return cipher.decrypt(entity.encryptedDeviceKey)
     }
 
+    private suspend fun ensureNoDuplicateDeviceKey(cleanKey: String, excludeRecipientId: Long? = null) {
+        val existing = recipientDao.getAll()
+        val duplicate = existing.firstOrNull { entity ->
+            if (excludeRecipientId != null && entity.id == excludeRecipientId) {
+                false
+            } else {
+                val decrypted = runCatching { cipher.decrypt(entity.encryptedDeviceKey) }.getOrNull()
+                decrypted != null && decrypted == cleanKey
+            }
+        }
+        require(duplicate == null) {
+            "Cette clé Bark est déjà configurée pour « ${duplicate?.name} »."
+        }
+    }
+
     suspend fun addRecipient(
         name: String,
         rawDeviceKey: String,
@@ -87,6 +102,7 @@ class BarkRecipientRepository(
         val cleanKey = extractDeviceKeyFromInput(rawDeviceKey)
         require(cleanName.isNotEmpty()) { "Le nom du destinataire est requis." }
         require(cleanKey != null) { "Clé ou URL Bark (https://api.day.app/...) invalide." }
+        ensureNoDuplicateDeviceKey(cleanKey)
 
         val encrypted = cipher.encrypt(cleanKey)
         val preview = AndroidKeystoreDeviceKeyCipher.maskKeyPreview(cleanKey)
@@ -116,6 +132,7 @@ class BarkRecipientRepository(
         val cleanKey = extractDeviceKeyFromInput(rawDeviceKey)
         require(cleanName.isNotEmpty()) { "Le nom du destinataire est requis." }
         require(cleanKey != null) { "Clé ou URL Bark (https://api.day.app/...) invalide." }
+        ensureNoDuplicateDeviceKey(cleanKey, excludeRecipientId = id)
 
         val encrypted = cipher.encrypt(cleanKey)
         val preview = AndroidKeystoreDeviceKeyCipher.maskKeyPreview(cleanKey)

@@ -27,6 +27,7 @@ data class HomeUiState(
     val lastRefreshFailed: Boolean = false,
     val lastRefreshWasOffline: Boolean = false,
     val statusBannerMessage: String? = null,
+    val manualRefreshCompletionCounter: Int = 0,
 )
 
 class HomeViewModel(
@@ -178,6 +179,11 @@ class HomeViewModel(
                         lastRefreshFailed = refreshFailed,
                         lastRefreshWasOffline = refreshFailed && resolved.isConnectionFailure,
                         statusBannerMessage = banner,
+                        manualRefreshCompletionCounter = if (source == "MANUAL") {
+                            it.manualRefreshCompletionCounter + 1
+                        } else {
+                            it.manualRefreshCompletionCounter
+                        },
                     )
                 }
             } catch (e: Exception) {
@@ -188,6 +194,11 @@ class HomeViewModel(
                         lastRefreshFailed = true,
                         lastRefreshWasOffline = false,
                         statusBannerMessage = "Actualisation impossible",
+                        manualRefreshCompletionCounter = if (source == "MANUAL") {
+                            it.manualRefreshCompletionCounter + 1
+                        } else {
+                            it.manualRefreshCompletionCounter
+                        },
                     )
                 }
             }

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -52,6 +56,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -79,6 +84,7 @@ import com.example.data.bark.BarkRecipientRepository
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.NotificationFilterMode
 import com.example.ui.components.openExternalUrl
+import com.example.ui.components.shareBarkAppLink
 import com.example.ui.theme.MonoFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +93,7 @@ fun RemoteNotificationsScreen(
     barkSettings: BarkLocalSettings,
     recipients: List<BarkRecipient>,
     testingRecipientId: Long?,
+    recentlySavedRecipient: BarkRecipient? = null,
     feedbackMessage: String?,
     onBack: () -> Unit,
     onToggleRemoteEnabled: (Boolean) -> Unit,
@@ -97,6 +104,7 @@ fun RemoteNotificationsScreen(
     onToggleRecipientEnabled: (Long, Boolean) -> Unit,
     onLoadKeyForEdit: (recipientId: Long, onLoaded: (String?) -> Unit) -> Unit,
     onSendTestToRecipient: (Long) -> Unit,
+    onDismissPostSaveTestPrompt: () -> Unit = {},
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -144,6 +152,36 @@ fun RemoteNotificationsScreen(
                 onUpdateRecipient(target.id, name, key, filterMode)
                 editingRecipient = null
                 editingInitialKey = ""
+            },
+        )
+    }
+
+    // Explicit confirmation prompt after saving a recipient
+    recentlySavedRecipient?.let { savedTarget ->
+        AlertDialog(
+            onDismissRequest = onDismissPostSaveTestPrompt,
+            modifier = Modifier.testTag("bark_post_save_test_dialog"),
+            title = { Text("Envoyer une notification de test") },
+            text = {
+                Text(
+                    "L'appareil « ${savedTarget.name} » a été enregistré. Souhaitez-vous envoyer une notification de test via Bark pour vérifier la réception sur cet iPhone ?",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onSendTestToRecipient(savedTarget.id) },
+                    modifier = Modifier.testTag("bark_confirm_post_save_test_button"),
+                ) {
+                    Text("Envoyer le test")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissPostSaveTestPrompt,
+                    modifier = Modifier.testTag("bark_skip_post_save_test_button"),
+                ) {
+                    Text("Plus tard")
+                }
             },
         )
     }
@@ -211,7 +249,7 @@ fun RemoteNotificationsScreen(
                     .widthIn(max = 600.dp)
                     .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp)
-                    .padding(top = 8.dp, bottom = 36.dp),
+                    .padding(top = 8.dp, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 AnimatedVisibility(visible = !feedbackMessage.isNullOrBlank()) {
@@ -350,16 +388,31 @@ fun RemoteNotificationsScreen(
 
                                     Spacer(modifier = Modifier.height(4.dp))
 
-                                    OutlinedButton(
+                                    FilledTonalButton(
+                                        onClick = { shareBarkAppLink(context) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("bark_share_iphone_link_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Envoyer le lien à l'iPhone")
+                                    }
+
+                                    TextButton(
                                         onClick = {
                                             openExternalUrl(context, BarkRecipientRepository.BARK_APP_STORE_URL)
                                         },
-                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("bark_app_store_button"),
                                     ) {
-                                        Text("Installer Bark (App Store)")
+                                        Text("Ouvrir dans l'App Store")
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -504,14 +557,29 @@ fun RemoteNotificationsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
 
-                                    OutlinedButton(
+                                    FilledTonalButton(
+                                        onClick = { shareBarkAppLink(context) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("bark_advanced_share_iphone_link_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Envoyer le lien à l'iPhone")
+                                    }
+
+                                    TextButton(
                                         onClick = {
                                             openExternalUrl(context, BarkRecipientRepository.BARK_APP_STORE_URL)
                                         },
-                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Ouvrir Bark dans l'App Store")
+                                        Text("Ouvrir dans l'App Store")
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -577,6 +645,14 @@ private fun BarkRecipientCleanCard(
                     checked = recipient.enabled,
                     enabled = remoteEnabled,
                     onCheckedChange = onToggleEnabled,
+                    colors = SwitchDefaults.colors(
+                        disabledCheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        disabledCheckedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        disabledCheckedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                        disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                    ),
                     modifier = Modifier.testTag("bark_recipient_switch_${recipient.id}"),
                 )
             }
@@ -681,6 +757,7 @@ private fun BarkRecipientCleanCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarkRecipientEditorDialog(
     title: String,
@@ -691,6 +768,8 @@ private fun BarkRecipientEditorDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, rawDeviceKey: String, filterMode: NotificationFilterMode) -> Unit,
 ) {
+    val context = LocalContext.current
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(initialName) { mutableStateOf(initialName) }
     var deviceKeyInput by remember(initialKey) { mutableStateOf(initialKey) }
     var keyVisible by remember { mutableStateOf(false) }
@@ -703,30 +782,45 @@ private fun BarkRecipientEditorDialog(
     val pastedBarkUrl = deviceKeyInput.trim().startsWith("https://", ignoreCase = true) &&
         extractedKey != null
 
-    AlertDialog(
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    validationError = null
+                },
+                label = { Text("Nom de l'appareil") },
+                placeholder = { Text("Ex.\u00A0: iPhone de Marie") },
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        validationError = null
-                    },
-                    label = { Text("Nom de l'appareil") },
-                    placeholder = { Text("Ex.\u00A0: iPhone de Marie") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("bark_recipient_name_input"),
-                )
+                    .testTag("bark_recipient_name_input"),
+            )
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = deviceKeyInput,
                     onValueChange = {
@@ -774,70 +868,109 @@ private fun BarkRecipientEditorDialog(
                         )
                     },
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .testTag("bark_recipient_key_input"),
                 )
 
-                Text(
-                    text = "Types d'alertes",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-
-                NotificationFilterMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { selectedFilter = mode }
-                            .padding(vertical = 4.dp)
-                            .testTag("bark_dialog_filter_${mode.name.lowercase()}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = selectedFilter == mode,
-                            onClick = { selectedFilter = mode },
-                        )
-                        Text(
-                            text = mode.labelFr,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-
-                if (!validationError.isNullOrBlank()) {
-                    Text(
-                        text = validationError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                // Explicit user-triggered paste button beside the Bark key input
+                // (clipboard is NEVER read automatically)
+                FilledTonalButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clipText = clipboard?.primaryClip
+                            ?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)
+                            ?.coerceToText(context)
+                            ?.toString()
+                            ?.trim()
+                        if (clipText.isNullOrBlank()) {
+                            validationError = "Le presse-papiers ne contient aucun texte à coller."
+                        } else {
+                            deviceKeyInput = clipText
+                            validationError = null
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .testTag("bark_paste_key_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentPaste,
+                        contentDescription = "Coller la clé Bark depuis le presse-papiers",
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmedName = name.trim()
-                    val resolvedKey = BarkRecipientRepository.extractDeviceKeyFromInput(deviceKeyInput)
-                    when {
-                        trimmedName.isEmpty() -> {
-                            validationError = "Veuillez entrer un nom pour cet appareil."
-                        }
-                        resolvedKey == null -> {
-                            validationError = "Clé ou URL Bark (https://api.day.app/...) invalide."
-                        }
-                        else -> onConfirm(trimmedName, resolvedKey, selectedFilter)
-                    }
-                },
-                modifier = Modifier.testTag("bark_dialog_confirm_button"),
+
+            Text(
+                text = "Types d'alertes",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            NotificationFilterMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { selectedFilter = mode }
+                        .padding(vertical = 4.dp)
+                        .testTag("bark_dialog_filter_${mode.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = selectedFilter == mode,
+                        onClick = { selectedFilter = mode },
+                    )
+                    Text(
+                        text = mode.labelFr,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            if (!validationError.isNullOrBlank()) {
+                Text(
+                    text = validationError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(confirmLabel)
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Annuler")
+                }
+                Button(
+                    onClick = {
+                        val trimmedName = name.trim()
+                        val resolvedKey = BarkRecipientRepository.extractDeviceKeyFromInput(deviceKeyInput)
+                        when {
+                            trimmedName.isEmpty() -> {
+                                validationError = "Veuillez entrer un nom pour cet appareil."
+                            }
+                            resolvedKey == null -> {
+                                validationError = "Clé ou URL Bark (https://api.day.app/...) invalide."
+                            }
+                            else -> onConfirm(trimmedName, resolvedKey, selectedFilter)
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bark_dialog_confirm_button"),
+                ) {
+                    Text(confirmLabel)
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annuler")
-            }
-        },
-    )
+        }
+    }
 }

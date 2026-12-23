@@ -211,4 +211,101 @@ class BlainvilleTimeRulesTest {
             ),
         )
     }
+
+    @Test
+    fun `resolveRestrictionTemporalState and detail text avoid confusing ended night with tonight`() {
+        val dec23 = LocalDate.of(2026, 12, 23)
+
+        // Dec 23 at 08:13 America/Toronto: restriction for Dec 23 has ENDED -> never say "Cette nuit"
+        val dec23Morning = ZonedDateTime.of(2026, 12, 23, 8, 13, 0, 0, blainvilleZone)
+        assertEquals(
+            BlainvilleTimeRules.RestrictionTemporalState.ENDED,
+            BlainvilleTimeRules.resolveRestrictionTemporalState(dec23, dec23Morning),
+        )
+        assertEquals(
+            "Interdit · Période terminée",
+            BlainvilleTimeRules.formatRestrictionTemporalDetailFr(
+                restrictionDate = dec23,
+                status = com.example.domain.ParkingStatus.PROHIBITED,
+                now = dec23Morning,
+            ),
+        )
+
+        // Dec 23 at 02:00 America/Toronto: restriction is ACTIVE NOW until 7 h
+        val dec23Active = ZonedDateTime.of(2026, 12, 23, 2, 0, 0, 0, blainvilleZone)
+        assertEquals(
+            BlainvilleTimeRules.RestrictionTemporalState.ACTIVE_NOW,
+            BlainvilleTimeRules.resolveRestrictionTemporalState(dec23, dec23Active),
+        )
+        assertEquals(
+            "En vigueur jusqu'à 7\u00A0h",
+            BlainvilleTimeRules.formatRestrictionTemporalDetailFr(
+                restrictionDate = dec23,
+                status = com.example.domain.ParkingStatus.PROHIBITED,
+                now = dec23Active,
+            ),
+        )
+
+        // Dec 22 at 18:15 America/Toronto: Dec 23 is UPCOMING_TONIGHT -> "Cette nuit · Minuit à 7 h"
+        val dec22Evening = ZonedDateTime.of(2026, 12, 22, 18, 15, 0, 0, blainvilleZone)
+        assertEquals(
+            BlainvilleTimeRules.RestrictionTemporalState.UPCOMING_TONIGHT,
+            BlainvilleTimeRules.resolveRestrictionTemporalState(dec23, dec22Evening),
+        )
+        assertEquals(
+            "Cette nuit · Minuit à 7\u00A0h",
+            BlainvilleTimeRules.formatRestrictionTemporalDetailFr(
+                restrictionDate = dec23,
+                status = com.example.domain.ParkingStatus.AUTHORIZED_ODD,
+                now = dec22Evening,
+            ),
+        )
+
+        // Dec 22 at 18:15 America/Toronto: Dec 24 is NOT tonight (FUTURE_UNSCHEDULED)
+        val dec24 = LocalDate.of(2026, 12, 24)
+        assertEquals(
+            BlainvilleTimeRules.RestrictionTemporalState.FUTURE_UNSCHEDULED,
+            BlainvilleTimeRules.resolveRestrictionTemporalState(dec24, dec22Evening),
+        )
+        assertFalse(
+            BlainvilleTimeRules.formatRestrictionTemporalDetailFr(
+                restrictionDate = dec24,
+                status = null,
+                now = dec22Evening,
+            ).contains("Cette nuit"),
+        )
+    }
+
+    @Test
+    fun `formatRefreshTimestampFr formats relative intervals in Canadian French`() {
+        val now = ZonedDateTime.of(2026, 12, 23, 19, 30, 0, 0, blainvilleZone)
+
+        // < 60 seconds -> "À l'instant"
+        val thirtySecondsAgo = now.minusSeconds(30).toInstant().toEpochMilli()
+        assertEquals("À l'instant", BlainvilleTimeRules.formatRefreshTimestampFr(thirtySecondsAgo, now))
+
+        // 5 minutes ago -> "Actualisé il y a 5 min"
+        val fiveMinsAgo = now.minusMinutes(5).toInstant().toEpochMilli()
+        assertEquals("Actualisé il y a 5\u00A0min", BlainvilleTimeRules.formatRefreshTimestampFr(fiveMinsAgo, now))
+
+        // 2 hours ago (same day) -> "Actualisé il y a 2 h"
+        val twoHoursAgo = now.minusHours(2).toInstant().toEpochMilli()
+        assertEquals("Actualisé il y a 2\u00A0h", BlainvilleTimeRules.formatRefreshTimestampFr(twoHoursAgo, now))
+
+        // Yesterday at 17:05 -> "Actualisé hier à 17 h 05"
+        val yesterdayAt1705 = ZonedDateTime.of(2026, 12, 22, 17, 5, 0, 0, blainvilleZone)
+            .toInstant().toEpochMilli()
+        assertEquals(
+            "Actualisé hier à\u00A017\u00A0h\u00A005",
+            BlainvilleTimeRules.formatRefreshTimestampFr(yesterdayAt1705, now),
+        )
+
+        // Older date -> "Actualisé le 20 déc. à 17 h 05"
+        val olderDate = ZonedDateTime.of(2026, 12, 20, 17, 5, 0, 0, blainvilleZone)
+            .toInstant().toEpochMilli()
+        assertEquals(
+            "Actualisé le\u00A020\u00A0déc. à\u00A017\u00A0h\u00A005",
+            BlainvilleTimeRules.formatRefreshTimestampFr(olderDate, now),
+        )
+    }
 }

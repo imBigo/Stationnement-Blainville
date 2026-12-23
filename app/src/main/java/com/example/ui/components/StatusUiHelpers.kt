@@ -12,7 +12,11 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import com.example.data.bark.BarkRecipientRepository
 import com.example.domain.ParkingStatus
 
 fun statusIconFor(status: ParkingStatus): ImageVector = when (status) {
@@ -52,6 +56,23 @@ fun statusSelectedDaySummary(status: ParkingStatus): String = when (status) {
     ParkingStatus.PENDING_PUBLICATION -> "En attente"
     ParkingStatus.OFF_SEASON -> "Hors saison"
     ParkingStatus.UNAVAILABLE -> "Indisponible"
+}
+
+/**
+ * Respects Android's system-wide reduced motion / Remove animations accessibility setting.
+ */
+@Composable
+fun rememberAnimationsEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) > 0f
+        }.getOrDefault(true)
+    }
 }
 
 fun openExternalUrl(context: Context, url: String) {
@@ -110,6 +131,24 @@ fun shareApplication(
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
     val chooser = Intent.createChooser(sendIntent, "Partager l'application").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
+}
+
+/**
+ * Opens the native Android Sharesheet with a short Canadian French installation message
+ * and the official Apple App Store link for Bark.
+ */
+fun shareBarkAppLink(context: Context) {
+    val shareText =
+        "Installe l'application gratuite Bark sur ton iPhone pour recevoir les alertes de stationnement hivernal de Blainville :\n${BarkRecipientRepository.BARK_APP_STORE_URL}\n\nOuvre ensuite Bark, autorise les notifications et partage-moi ta clé ou ton URL Bark."
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Installer Bark sur iPhone — Stationnement Blainville")
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Envoyer le lien à l'iPhone").apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(chooser) }
