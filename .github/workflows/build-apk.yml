@@ -156,7 +156,7 @@ jobs:
             echo "::warning::Le tag '$TAG' diffère de versionName '${VERSION_NAME}' dans app/build.gradle.kts."
           fi
 
-          NOTES=$(printf 'Version installable **%s** de **Stationnement Blainville** pour Android.\n\n- Version : `%s` (versionCode: %s)\n- Fichier installable : `Stationnement-Blainville.apk`\n\nTéléchargez `Stationnement-Blainville.apk` ci-dessous pour installer ou mettre à jour l'\''application directement sur votre appareil Android.' "$TAG" "$VERSION_NAME" "$VERSION_CODE")
+          NOTES=$(printf 'Version installable **%s** de **Stationnement Blainville** pour Android.\n\n- Version : `%s` (versionCode: %s)\n- Fichier installable : `Stationnement-Blainville.apk`\n\n### Nouveautés\n- Accueil épuré : état d'\''attente simplifié, horodatages relatifs, animation d'\''actualisation et retour haptique.\n- Historique modernisé : vue thermique contrastée, filtres mensuels cliquables, balayage horizontal et clarté des nuits (`America/Toronto`).\n- Notifications iPhone (Bark) : partage natif du lien App Store, bouton Coller explicite, blocage des clés en double et test guidé.\n- Diagnostics WorkManager en temps réel : indicateur de santé à 4 états, réparation de planification et test arrière-plan isolé.\n- Mises à jour : pastille discrète sur Paramètres et affichage unique des nouveautés après mise à niveau.\n\nTéléchargez `Stationnement-Blainville.apk` ci-dessous pour installer ou mettre à jour l'\''application directement sur votre appareil Android.' "$TAG" "$VERSION_NAME" "$VERSION_CODE")
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Stationnement-Blainville.apk --clobber
