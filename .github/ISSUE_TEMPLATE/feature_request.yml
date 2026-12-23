@@ -1,0 +1,32 @@
+name: Proposer une amélioration
+description: Partagez une idée pour rendre l'application plus utile.
+title: "[Suggestion] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci pour votre suggestion ! Expliquez le besoin auquel elle répond; une solution précise n'est pas nécessaire.
+  - type: textarea
+    id: need
+    attributes:
+      label: Quel besoin souhaitez-vous résoudre ?
+      description: Décrivez ce que vous aimeriez pouvoir faire ou ce qui vous manque.
+      placeholder: "Ex. Je voudrais voir plus rapidement les rues exclues d'une interdiction."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Qu'aimeriez-vous que l'application fasse ?
+      description: Décrivez votre idée ou le résultat souhaité.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Autre chose à ajouter ? (facultatif)
+      description: Vous pouvez donner un exemple ou proposer une autre façon de répondre à ce besoin.
+    validations:
+      required: false

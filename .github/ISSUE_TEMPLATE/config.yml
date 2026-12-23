@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Règles et statut officiel du stationnement
+    url: https://blainville.ca/services/environnement-et-voirie/stationnement-nuit
+    about: "Pour une interdiction, une autorisation ou une règle municipale, consultez la source officielle de la Ville."
+  - name: Télécharger ou mettre à jour l'application
+    url: https://github.com/imBigo/Stationnement-Blainville/releases/latest
+    about: "La dernière version Android et les instructions de téléchargement se trouvent dans Releases."
