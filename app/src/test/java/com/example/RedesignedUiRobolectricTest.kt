@@ -430,15 +430,15 @@ class RedesignedUiRobolectricTest {
     @Test
     fun aboutScreen_rendersDeveloperVersionUpdateAvailableReleaseNotesAndSourceDisclosure() {
         val release = GitHubReleaseInfo(
-            tagName = "v2.2",
-            releaseName = "Stationnement Blainville v2.2",
+            tagName = "v2.3",
+            releaseName = "Stationnement Blainville v2.3",
             notesPreview = "Corrections mineures et amélioration de la lisibilité.",
             fullReleaseNotes = "Corrections mineures et amélioration de la lisibilité.",
-            releasePageUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/tag/v2.2",
-            apkDownloadUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/download/v2.2/Stationnement-Blainville.apk",
+            releasePageUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/tag/v2.3",
+            apkDownloadUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/download/v2.3/Stationnement-Blainville.apk",
             apkAssetName = "Stationnement-Blainville.apk",
             publishedAtIso = "2026-12-22T18:00:00Z",
-            remoteVersionCode = 4,
+            remoteVersionCode = BuildConfig.VERSION_CODE + 1,
             isUpdateAvailable = true,
         )
 
