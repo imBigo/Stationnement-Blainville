@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.blainvilleparking.k7m2x9"
     minSdk = 24
     targetSdk = 37
-    versionCode = 3
-    versionName = "2.1"
+    versionCode = 4
+    versionName = "2.1.1"
 
     buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"imBigo/Stationnement-Blainville\"")
     buildConfigField("String", "EXPECTED_APK_FILENAME", "\"Stationnement-Blainville.apk\"")
@@ -50,7 +50,10 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // GitHub signs the aligned APK in a separate job. Local / AI Studio builds are unchanged.
+      if (providers.gradleProperty("ciUnsignedRelease").orNull != "true") {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in

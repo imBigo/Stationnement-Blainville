@@ -26,6 +26,10 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 3. Ouvrez le fichier téléchargé depuis votre navigateur ou l'application **Fichiers**.
 4. Si Android le demande, autorisez **Installer des applis inconnues** pour votre navigateur ou gestionnaire de fichiers, puis confirmez l'installation.
 
+### Passer à la signature permanente
+
+Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clés temporaires distinctes. Android peut afficher **Application non installée**. Attendez que la version **2.1.1** ou une version ultérieure soit disponible, puis téléchargez son APK. Avant de désinstaller l’ancienne version, notez vos réglages et assurez-vous de pouvoir récupérer vos clés Bark sur les iPhone concernés. La désinstallation efface les données locales, y compris les destinataires. Installez ensuite le nouvel APK et reconfigurez vos alertes une seule fois.
+
 ### Mettre à jour l'application
 
 - L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Paramètres → À propos**).
@@ -56,8 +60,12 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 git clone https://github.com/imBigo/Stationnement-Blainville.git
 cd Stationnement-Blainville
 
-# 2. Restaurer la clé de signature cohérente (requise par app/build.gradle.kts)
-base64 -d debug.keystore.base64 > debug.keystore
+# 2. Créer une clé de développement locale si nécessaire. Ne pas la publier.
+if [ ! -f debug.keystore ]; then
+  keytool -genkeypair -keystore debug.keystore -alias androiddebugkey \
+    -storepass android -keypass android -keyalg RSA -keysize 2048 \
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=CA"
+fi
 
 # 3. Exécuter les tests unitaires et Robolectric
 ./gradlew :app:testDebugUnitTest
@@ -74,6 +82,18 @@ Pour installer sur un appareil connecté en USB (débogage USB activé) :
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+---
+
+## Publication Android (propriétaire du dépôt)
+
+Les APK distribués proviennent de la variante `release`. Un APK de développement signé localement ne peut pas remplacer la version distribuée.
+
+1. Sur un appareil de confiance muni de Bash, GitHub CLI et du JDK, se connecter à GitHub avec `gh auth login`. À la première configuration, lancer `bash scripts/setup-signing.sh`. Ce script crée une clé PKCS12 privée et place `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD` dans les secrets du dépôt pour GitHub Actions. Il préserve les secrets déjà configurés.
+2. Sauvegarder **les deux fichiers** du dossier `~/.local/share/Stationnement-Blainville/signature` dans un coffre chiffré hors du téléphone. Ne jamais les envoyer dans Git. Si la clé est perdue, restaurer la sauvegarde d’origine.
+3. Augmenter `versionName` et `versionCode` dans `app/build.gradle.kts` pour chaque publication sur `main`. Le workflow peut aussi être relancé depuis Actions sur `main`. Ne pas réexécuter les anciens workflows qui créaient des clés temporaires.
+
+La publication exige des tests réussis et une signature valide. La première migration est limitée au certificat connu de la 2.1. Les versions suivantes doivent utiliser le même certificat que l’APK précédent et un code supérieur. Une version déjà publiée est conservée.
 
 ---
 

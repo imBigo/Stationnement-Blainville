@@ -17,3 +17,11 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Ne jamais publier des clés de signature, même encodées.
+*.keystore
+*.keystore.base64
+*.jks
+*.p12
+*.pfx
+keystore.properties

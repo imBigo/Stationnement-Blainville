@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Executed in three separate steps so the signer has no release token.
+set -euo pipefail
+die() { echo "::error::$*" >&2; exit 1; }
+: "${RUNNER_TEMP:?}" "${GITHUB_REPOSITORY:?}"
+tools=$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+[[ -x "$tools/apksigner" && -x "$tools/aapt" ]] || die "Outils de compilation Android absents."
+asset=Stationnement-Blainville.apk
+unsigned="$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
+out="$RUNNER_TEMP/$asset"
+previous="$RUNNER_TEMP/previous.apk"
+package=com.aistudio.blainvilleparking.k7m2x9
+
+metadata() {
+  local info
+  info=$("$tools/aapt" dump badging "$1")
+  [[ "$info" == "package: name='$package' "* ]] || die "Identifiant Android inattendu."
+  code=$(sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$info")
+  version=$(sed -n "1s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
+  [[ "$code" =~ ^[1-9][0-9]*$ && "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "Version APK invalide."
+  if [[ "$1" != "$previous" && "$info" == *application-debuggable* ]]; then
+    die "Refus de publier une version de débogage."
+  fi
+}
+
+fingerprint() {
+  local cert
+  cert=$("$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p')
+  [[ "$cert" =~ ^[0-9a-fA-F]{64}$ ]] || die "Signature APK invalide ou plusieurs signataires."
+  echo "$cert"
+}
+
+case "${1:-}" in
+  check)
+    metadata "$unsigned"
+    tag="v$version"
+    if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF" != "refs/tags/$tag" ]]; then
+      die "Le tag doit être $tag."
+    fi
+    latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+    [[ "$latest" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || die "Dernière publication introuvable."
+    if [[ "$tag" == "$latest" ]]; then
+      echo "La version $tag est déjà publiée. Son APK est conservé."
+      echo "publish=false" >> "$GITHUB_OUTPUT"
+      exit 0
+    fi
+    [[ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]] || die "Version plus ancienne que $latest."
+    new_code=$code
+    gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --output "$previous"
+    metadata "$previous"
+    [[ "v$version" == "$latest" ]] || die "La version de l'APK précédent ne correspond pas au tag."
+    (( new_code > code )) || die "Le versionCode doit dépasser $code."
+    old_cert=$(fingerprint "$previous")
+    # One transition from the last ephemeral key. Never exempt future releases.
+    if [[ "$latest" == v2.1 && "$code" == 3 && "$old_cert" == 94aa750c531094a906ac360b3af2cbcdfcccacdd38fe6dbeeff47799a408ae49 ]]; then
+      old_cert=initial
+    fi
+    printf '%s\n' "$old_cert" > "$RUNNER_TEMP/expected-cert"
+    echo "publish=true" >> "$GITHUB_OUTPUT"
+    ;;
+
+  sign)
+    if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]]; then
+      die "Signature non configurée. Lancez scripts/setup-signing.sh sur votre appareil puis relancez la publication."
+    fi
+    umask 077
+    key=$(mktemp "$RUNNER_TEMP/signing.XXXXXX")
+    trap 'rm -f "$key"' EXIT
+    printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key"
+    unset ANDROID_KEYSTORE_BASE64
+    "$tools/apksigner" sign --ks "$key" --ks-key-alias upload \
+      --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+      --out "$out" "$unsigned"
+    unset ANDROID_KEYSTORE_PASSWORD
+    current=$(fingerprint "$out")
+    expected=$(cat "$RUNNER_TEMP/expected-cert")
+    [[ "$expected" == initial || "$current" == "$expected" ]] || die "Le certificat a changé. Restaurez la clé permanente."
+    echo "Certificat de signature SHA-256 : $current"
+    ;;
+
+  publish)
+    metadata "$out"
+    tag="v$version"
+    current=$(fingerprint "$out")
+    expected=$(cat "$RUNNER_TEMP/expected-cert")
+    notes="$RUNNER_TEMP/release-notes.md"
+    {
+      echo "Stationnement Blainville $tag (versionCode: $code)"
+      echo
+      if [[ "$expected" == initial ]]; then
+        echo "### Première version avec signature permanente"
+        echo "Les anciennes versions utilisaient des clés temporaires. Pour migrer, notez vos réglages et assurez-vous de pouvoir reconfigurer Bark avant de désinstaller l'ancienne version. La désinstallation efface les données locales."
+        echo
+      else
+        [[ "$expected" == "$current" ]] || die "Certificat incompatible."
+      fi
+      echo "Téléchargez **$asset** ci-dessous."
+      echo
+      echo "Certificat de signature SHA-256 : \`$current\`"
+    } > "$notes"
+    # 'create' fails on an existing release. Never overwrite the installed version's APK.
+    gh release create "$tag" "$out" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+      --title "Stationnement Blainville $tag" --notes-file "$notes" --latest
+    ;;
+  *) die "Utilisation : release.sh check|sign|publish" ;;
+esac
