@@ -137,7 +137,6 @@ jobs:
           retention-days: 90
 
       - name: Publier la Release GitHub
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
@@ -161,9 +160,11 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Stationnement-Blainville.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES" --latest
           else
             gh release create "$TAG" Stationnement-Blainville.apk \
               --target "${{ github.sha }}" \
               --title "Stationnement Blainville ${TAG}" \
-              --notes "$NOTES"
+              --notes "$NOTES" \
+              --latest
           fi
