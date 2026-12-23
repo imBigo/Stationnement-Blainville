@@ -177,15 +177,15 @@ class ParkingNotificationManager(private val context: Context) {
 
     fun showUpdateAvailableNotification(
         tagName: String,
-        releasePageUrl: String,
     ): Boolean {
         ensureChannelsCreated()
         val sysStatus = inspectSystemNotificationStatus()
         if (!sysStatus.hasRuntimePermission || !sysStatus.areAppNotificationsEnabled) return false
 
         val cleanVersion = tagName.trim().removePrefix("v").removePrefix("V")
-        val openReleaseIntent = Intent(Intent.ACTION_VIEW, Uri.parse(releasePageUrl)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        val openReleaseIntent = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_SHOW_UPDATES
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val openReleasePendingIntent = PendingIntent.getActivity(
             context,
@@ -197,7 +197,7 @@ class ParkingNotificationManager(private val context: Context) {
         val builder = NotificationCompat.Builder(context, CHANNEL_UPDATES_ID)
             .setSmallIcon(R.drawable.ic_stat_parking)
             .setContentTitle("Mise à jour disponible")
-            .setContentText("La version $cleanVersion de Stationnement Blainville est prête sur GitHub.")
+            .setContentText("Version $cleanVersion disponible. Touchez pour voir les nouveautés et mettre à jour.")
             .setContentIntent(openReleasePendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

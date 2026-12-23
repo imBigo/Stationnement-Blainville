@@ -47,7 +47,6 @@ class UpdateCheckWorker(
                 if (release.isUpdateAvailable && prefs.lastNotifiedUpdateTag != release.tagName) {
                     val posted = container.notificationManager.showUpdateAvailableNotification(
                         tagName = release.tagName,
-                        releasePageUrl = release.releasePageUrl,
                     )
                     if (posted) {
                         prefsRepo.recordUpdateNotificationSent(release.tagName)

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import com.example.data.bark.BarkLocalSettings
 import com.example.data.local.ParkingRecordEntity
 import com.example.data.network.GitHubReleaseInfo
@@ -23,6 +24,8 @@ import com.example.notifications.NotificationSystemStatus
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.InAppUpdateDialog
+import com.example.updates.InstallState
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StationnementBlainvilleTheme
@@ -36,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.YearMonth
@@ -46,6 +50,24 @@ class RedesignedUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun inAppUpdate_requiresPermissionBeforeDownloadingAndCanBeCancelled() {
+        val app = ApplicationProvider.getApplicationContext<StationnementApplication>()
+        shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
+        val updater = app.container.updater
+        composeRule.setContent { InAppUpdateDialog(updater) }
+        composeRule.runOnIdle { updater.request(GitHubUpdateClient.DEFAULT_REPO_SLUG, "v3.0") }
+        composeRule.onNodeWithText("Ouvrir les paramètres").assertExists()
+        composeRule.onNodeWithText("Annuler").performClick()
+        composeRule.runOnIdle {
+            assertTrue(updater.status.value == InstallState.Idle)
+            updater.request(GitHubUpdateClient.DEFAULT_REPO_SLUG, "v3.0")
+            updater.afterSettings()
+            assertTrue(updater.status.value is InstallState.Error)
+            updater.dismiss()
+        }
+    }
 
     private val grantedNotificationStatus = NotificationSystemStatus(
         hasRuntimePermission = true,
@@ -444,6 +466,7 @@ class RedesignedUiRobolectricTest {
         composeRule.onNodeWithText("Développé par imBigo").assertExists()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
         composeRule.onNodeWithText("Mise à jour disponible").assertExists()
+        composeRule.onNodeWithText("Mettre à jour").assertExists()
         composeRule.onNodeWithTag("about_share_app_button").performScrollTo().assertExists()
         composeRule.onNodeWithTag("about_github_repo_button").performScrollTo().assertExists()
         composeRule.onNodeWithTag("about_report_issue_button").performScrollTo().assertExists()

@@ -15,6 +15,7 @@ import com.example.notifications.BarkDeliveryManager
 import com.example.notifications.ParkingNotificationManager
 import com.example.security.AndroidKeystoreDeviceKeyCipher
 import com.example.security.DeviceKeyCipher
+import com.example.updates.InAppUpdater
 import com.example.widget.ParkingWidgetUpdater
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,7 @@ class AppContainer(private val appContext: Context) {
     val gitHubUpdateClient: GitHubUpdateClient by lazy {
         GitHubUpdateClient(okHttpClient = okHttpClient)
     }
+    internal val updater by lazy { InAppUpdater(appContext, gitHubUpdateClient, okHttpClient) }
 
     val parkingRepository: ParkingRepository by lazy {
         ParkingRepository(

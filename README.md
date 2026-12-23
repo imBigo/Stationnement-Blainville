@@ -28,12 +28,16 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 
 ### Passer à la signature permanente
 
-Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clés temporaires distinctes. Android peut afficher **Application non installée**. Attendez que la version **2.1.1** ou une version ultérieure soit disponible, puis téléchargez son APK. Avant de désinstaller l’ancienne version, notez vos réglages et assurez-vous de pouvoir récupérer vos clés Bark sur les iPhone concernés. La désinstallation efface les données locales, y compris les destinataires. Installez ensuite le nouvel APK et reconfigurez vos alertes une seule fois.
+Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clés temporaires distinctes. Android peut afficher **Application non installée**. Si vous utilisez une de ces anciennes versions, notez vos réglages et assurez-vous de pouvoir récupérer vos clés Bark sur les iPhone concernés avant de désinstaller l’ancienne version. La désinstallation efface les données locales, y compris les destinataires. Installez ensuite le dernier APK et reconfigurez vos alertes une seule fois.
 
 ### Mettre à jour l'application
 
 - L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Paramètres → À propos**).
-- Vous pouvez aussi ouvrir **Paramètres → À propos → Vérifier les mises à jour** pour consulter les nouveautés et télécharger `Stationnement-Blainville.apk` en un geste.
+- Depuis la version **2.1.1**, ouvrez une dernière fois l’APK de la version 2.2 ou d’une version ultérieure. Choisissez **Mettre à jour** sans désinstaller l’application.
+- Dès la **2.2**, touchez la notification ou ouvrez **Paramètres → À propos → Vérifier les mises à jour**. Choisissez **Mettre à jour** pour lancer le téléchargement. Les vérifications automatiques ne téléchargent jamais l’APK.
+- Sur Android 8 ou plus récent, si Android le demande, autorisez l’installation depuis **Stationnement Blainville** et revenez dans l’application. Confirmez la mise à jour dans la fenêtre Android.
+- Le téléchargement est écrit directement dans la session d’installation Android. Il faut de l’espace temporaire, mais aucune copie supplémentaire n’est créée dans **Téléchargements**. La taille et l’empreinte SHA-256 de l’APK sont comparées aux données de GitHub avant de demander l’installation.
+- Si l’installation intégrée est indisponible, ouvrez **Voir les nouveautés → Voir sur GitHub** pour effectuer une installation manuelle.
 - Vos préférences, votre historique et votre configuration locale sont conservés lors d'une mise à jour tant que l'APK provient de la même signature officielle.
 
 ---

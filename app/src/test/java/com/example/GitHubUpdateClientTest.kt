@@ -2,9 +2,12 @@ package com.example
 
 import com.example.data.network.GitHubUpdateCheckResult
 import com.example.data.network.GitHubUpdateClient
+import com.example.updates.UpdateApk
+import com.example.updates.UpdateError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -13,12 +16,14 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -125,6 +130,8 @@ class GitHubUpdateClientTest {
                 },
                 {
                   "name": "Stationnement-Blainville.apk",
+                  "size": 3,
+                  "digest": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
                   "browser_download_url": "https://github.com/imBigo/Stationnement-Blainville/releases/download/v2.10/Stationnement-Blainville.apk"
                 }
               ]
@@ -144,6 +151,30 @@ class GitHubUpdateClientTest {
         assertEquals(10, release.remoteVersionCode)
         assertTrue(release.isUpdateAvailable)
         assertEquals("Stationnement-Blainville.apk", release.apkAssetName)
+        val repo = GitHubUpdateClient.DEFAULT_REPO_SLUG
+        val apk = UpdateApk.from(release, repo, "v2.10")
+        assertEquals(3L, apk.size)
+        val output = ByteArrayOutputStream()
+        val progress = mutableListOf<Int>()
+        apk.copyVerified("abc".byteInputStream(), output) { progress.add(it) }
+        assertEquals("abc", output.toString("UTF-8"))
+        assertEquals(100, progress.last())
+        for (badBody in listOf("ab", "abcd", "xyz")) {
+            assertThrows(UpdateError::class.java) {
+                apk.copyVerified(badBody.byteInputStream(), ByteArrayOutputStream()) {}
+            }
+        }
+        assertThrows(UpdateError::class.java) { UpdateApk.from(release, repo, "v2.9") }
+        assertThrows(UpdateError::class.java) { UpdateApk.from(release, "other/project", "v2.10") }
+        for (badRelease in listOf(
+            release.copy(isUpdateAvailable = false),
+            release.copy(apkAssetName = "other.apk"),
+            release.copy(apkSize = 0L),
+            release.copy(apkDigest = null),
+            release.copy(apkDigest = "sha256:1234"),
+        )) {
+            assertThrows(UpdateError::class.java) { UpdateApk.from(badRelease, repo, "v2.10") }
+        }
         assertEquals(
             "https://github.com/imBigo/Stationnement-Blainville/releases/download/v2.10/Stationnement-Blainville.apk",
             release.apkDownloadUrl,
@@ -218,6 +249,14 @@ class GitHubUpdateClientTest {
         )
         val offlineResult = offlineClient.checkLatestRelease("imBigo/Stationnement-Blainville", "2.0", 2)
         assertTrue(offlineResult is GitHubUpdateCheckResult.Error)
+    }
+
+    @Test
+    fun `accept GitHub release redirects but block cleartext and lookalike hosts`() {
+        assertTrue(UpdateApk.acceptsHost("https://release-assets.githubusercontent.com/asset?sig=123".toHttpUrl()))
+        assertFalse(UpdateApk.acceptsHost("http://github.com/asset".toHttpUrl()))
+        assertFalse(UpdateApk.acceptsHost("https://github.com.evil.example/asset".toHttpUrl()))
+        assertFalse(UpdateApk.acceptsHost("https://user@github.com/asset".toHttpUrl()))
     }
 
     private fun mockedOkHttp(code: Int, jsonBody: String): OkHttpClient = OkHttpClient.Builder()

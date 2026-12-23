@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.StationnementApplication
 import com.example.data.network.GitHubReleaseInfo
 import com.example.data.network.GitHubUpdateCheckResult
 import com.example.data.network.GitHubUpdateClient
@@ -122,13 +123,18 @@ fun GitHubUpdateSection(
         ?.release?.checkedAtEpochMillis
         ?: preferences.lastUpdateCheckEpochMillis
 
+    val installUpdate: () -> Unit = {
+        showReleaseNotesSheet = false
+        if (activeRelease?.isUpdateAvailable == true && activeRelease.apkDownloadUrl != null) {
+            val app = context.applicationContext as StationnementApplication
+            app.container.updater.request(effectiveRepo, activeRelease.tagName)
+        }
+    }
+
     if (showReleaseNotesSheet && activeRelease != null) {
         ReleaseNotesBottomSheet(
             release = activeRelease,
-            onDownload = {
-                val targetUrl = activeRelease.apkDownloadUrl ?: activeRelease.releasePageUrl
-                openExternalUrl(context, targetUrl)
-            },
+            onDownload = installUpdate,
             onOpenReleasePage = { openExternalUrl(context, activeRelease.releasePageUrl) },
             onDismiss = { showReleaseNotesSheet = false },
         )
@@ -290,8 +296,8 @@ fun GitHubUpdateSection(
 
                             Button(
                                 onClick = {
-                                    val targetUrl = activeRelease.apkDownloadUrl ?: activeRelease.releasePageUrl
-                                    openExternalUrl(context, targetUrl)
+                                    if (activeRelease.apkDownloadUrl != null) installUpdate()
+                                    else openExternalUrl(context, activeRelease.releasePageUrl)
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
@@ -306,7 +312,7 @@ fun GitHubUpdateSection(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     if (activeRelease.apkDownloadUrl != null) {
-                                        "Télécharger la mise à jour"
+                                        "Mettre à jour"
                                     } else {
                                         "Ouvrir la page GitHub"
                                     },
@@ -643,7 +649,7 @@ private fun ReleaseNotesBottomSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-            if (release.isUpdateAvailable) {
+            if (release.isUpdateAvailable && release.apkDownloadUrl != null) {
                 Button(
                     onClick = onDownload,
                     shape = RoundedCornerShape(14.dp),
@@ -655,7 +661,7 @@ private fun ReleaseNotesBottomSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Télécharger la mise à jour")
+                    Text("Mettre à jour")
                 }
             }
 

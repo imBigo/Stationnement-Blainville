@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -59,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +91,7 @@ import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.InAppUpdateDialog
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StationnementBlainvilleTheme
@@ -143,9 +146,20 @@ private val APP_DESTINATIONS = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_SHOW_UPDATES = "com.example.action.SHOW_UPDATES"
+    }
+
+    private var openUpdates by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openUpdates = intent.action == ACTION_SHOW_UPDATES
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openUpdates = savedInstanceState == null && intent?.action == ACTION_SHOW_UPDATES
         enableEdgeToEdge()
 
         val container = (application as StationnementApplication).container
@@ -177,7 +191,8 @@ class MainActivity : ComponentActivity() {
             }
 
             StationnementBlainvilleTheme(themeMode = prefs.themeMode) {
-                StationnementBlainvilleApp(container = container)
+                StationnementBlainvilleApp(container, openUpdates) { openUpdates = false }
+                InAppUpdateDialog(container.updater)
             }
         }
     }
@@ -191,7 +206,11 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StationnementBlainvilleApp(container: AppContainer) {
+fun StationnementBlainvilleApp(
+    container: AppContainer,
+    openUpdates: Boolean = false,
+    onUpdatesOpened: () -> Unit = {},
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val animationsEnabled = rememberAnimationsEnabled()
@@ -263,6 +282,15 @@ fun StationnementBlainvilleApp(container: AppContainer) {
                 launchSingleTop = true
                 restoreState = true
             }
+        }
+    }
+
+    // A notification only opens the update screen. Download requires an explicit tap.
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) {
+            navController.navigate(ROUTE_SETTINGS_ABOUT) { launchSingleTop = true }
+            settingsViewModel.checkForGitHubUpdate()
+            onUpdatesOpened()
         }
     }
 

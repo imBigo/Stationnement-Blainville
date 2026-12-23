@@ -103,7 +103,16 @@ case "${1:-}" in
       else
         [[ "$expected" == "$current" ]] || die "Certificat incompatible."
       fi
-      echo "Téléchargez **$asset** ci-dessous."
+      if [[ "$tag" == v2.2 ]]; then
+        echo "### Mises à jour dans l’application"
+        echo "À partir de cette version, les prochaines mises à jour pourront être installées depuis l’application. Le téléchargement affiche sa progression et ne laisse aucun APK dans le dossier Téléchargements. Android vous demandera de confirmer."
+        echo
+        echo "Vous avez la 2.1.1 ? Ouvrez le fichier **$asset** ci-dessous et choisissez **Mettre à jour** sans désinstaller l’application."
+        echo
+        echo "Vous avez la 2.1 ou une version antérieure ? Consultez le [guide de migration](https://github.com/imBigo/Stationnement-Blainville#passer-à-la-signature-permanente) avant de désinstaller quoi que ce soit."
+      else
+        echo "Téléchargez **$asset** ci-dessous."
+      fi
       echo
       echo "Certificat de signature SHA-256 : \`$current\`"
     } > "$notes"

@@ -20,6 +20,9 @@ data class GitHubReleaseInfo(
     val remoteVersionCode: Int?,
     val isUpdateAvailable: Boolean,
     val checkedAtEpochMillis: Long = System.currentTimeMillis(),
+    // Only used from a fresh check when the user requests installation.
+    val apkSize: Long = 0L,
+    val apkDigest: String? = null,
 )
 
 sealed interface GitHubUpdateCheckResult {
@@ -36,9 +39,7 @@ interface AppUpdateChecker {
 }
 
 /**
- * Checks GitHub Releases over HTTPS using the shared OkHttpClient and returns verified
- * https://github.com links so updates can be downloaded via Android's browser & standard
- * package installer without requiring REQUEST_INSTALL_PACKAGES.
+ * Checks release metadata only. Installing an update is a separate user action.
  */
 class GitHubUpdateClient(
     private val okHttpClient: OkHttpClient,
@@ -127,7 +128,7 @@ class GitHubUpdateClient(
                     .takeIf { isTrustedGitHubHttpsUrl(it) }
                     ?: fallbackReleaseUrl
 
-                val (apkUrl, apkName) = selectCompatibleApkAsset(json)
+                val apk = selectCompatibleApkAsset(json)
                 val publishedAt = json.optString("published_at").trim().ifEmpty { null }
                 val remoteVersionCode = extractVersionCodeMetadata(rawNotes, releaseName)
                 val updateAvailable = isRemoteReleaseNewer(
@@ -144,8 +145,10 @@ class GitHubUpdateClient(
                         notesPreview = notesPreview,
                         fullReleaseNotes = rawNotes,
                         releasePageUrl = htmlUrl,
-                        apkDownloadUrl = apkUrl,
-                        apkAssetName = apkName,
+                        apkDownloadUrl = apk?.optString("browser_download_url")?.trim(),
+                        apkAssetName = apk?.optString("name")?.trim(),
+                        apkSize = apk?.optLong("size", 0L) ?: 0L,
+                        apkDigest = apk?.optString("digest"),
                         publishedAtIso = publishedAt,
                         remoteVersionCode = remoteVersionCode,
                         isUpdateAvailable = updateAvailable,
@@ -164,10 +167,9 @@ class GitHubUpdateClient(
         }
     }
 
-    private fun selectCompatibleApkAsset(json: JSONObject): Pair<String?, String?> {
-        val assets = json.optJSONArray("assets") ?: return null to null
-        var exactMatch: Pair<String, String>? = null
-        var fallbackCompatibleApk: Pair<String, String>? = null
+    private fun selectCompatibleApkAsset(json: JSONObject): JSONObject? {
+        val assets = json.optJSONArray("assets") ?: return null
+        var fallbackCompatibleApk: JSONObject? = null
 
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
@@ -178,15 +180,13 @@ class GitHubUpdateClient(
             if (isUnrelatedOrDebugApk(name)) continue
 
             if (name.equals(EXPECTED_APK_FILENAME, ignoreCase = true)) {
-                exactMatch = downloadUrl to name
-                break
+                return asset
             } else if (fallbackCompatibleApk == null) {
-                fallbackCompatibleApk = downloadUrl to name
+                fallbackCompatibleApk = asset
             }
         }
 
-        val chosen = exactMatch ?: fallbackCompatibleApk
-        return if (chosen != null) chosen.first to chosen.second else null to null
+        return fallbackCompatibleApk
     }
 
     companion object {
