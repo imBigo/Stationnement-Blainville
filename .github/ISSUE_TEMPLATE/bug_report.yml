@@ -1,0 +1,53 @@
+name: Signaler un problème
+description: L'application ne fonctionne pas comme prévu.
+title: "[Problème] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de nous aider à améliorer l'application ! Décrivez le problème aussi clairement que possible.
+        **N'incluez pas de renseignements personnels ni de clé Bark.**
+  - type: input
+    id: app-version
+    attributes:
+      label: Version de l'application
+      description: "Vous la trouverez dans Paramètres → À propos."
+      placeholder: "Ex. 2.0"
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Version d'Android
+      description: "Vous la trouverez dans les paramètres de votre téléphone."
+      placeholder: "Ex. Android 15"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Que se passe-t-il ?
+      description: Décrivez ce que vous observez et, si possible, ce que vous vous attendiez à voir.
+      placeholder: "Ex. Le widget affiche « En attente » même après l'actualisation."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Comment reproduire le problème ?
+      description: Indiquez les étapes à suivre. Vous pouvez laisser ce champ vide si vous ne savez pas.
+      placeholder: |
+        1. Ouvrir…
+        2. Appuyer sur…
+        3. Observer…
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Capture d'écran (facultatif)
+      description: Une image peut aider à comprendre le problème. Masquez toute information personnelle.
+    validations:
+      required: false
