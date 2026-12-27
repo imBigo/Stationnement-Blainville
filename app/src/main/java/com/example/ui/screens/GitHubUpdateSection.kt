@@ -627,24 +627,9 @@ private fun ReleaseNotesBottomSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = release.releaseName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-
-            Text(
-                text = "Version ${release.tagName.removePrefix("v").removePrefix("V")}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-            Text(
-                text = release.fullReleaseNotes.ifBlank {
-                    "Aucune note de version détaillée n'a été fournie pour cette release."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ReleaseNotesContent(
+                version = release.tagName.removePrefix("v").removePrefix("V"),
+                notes = release.fullReleaseNotes,
             )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

@@ -72,7 +72,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
@@ -92,6 +91,7 @@ import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InAppUpdateDialog
+import com.example.ui.screens.ReleaseNotesContent
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StationnementBlainvilleTheme
@@ -557,14 +557,7 @@ private fun PostUpgradeReleaseNotesSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cleanCachedTag = cachedReleaseTag?.trim()?.removePrefix("v")?.removePrefix("V")
-    val notesBody = if (cleanCachedTag == versionName && !cachedReleaseNotes.isNullOrBlank()) {
-        cachedReleaseNotes
-    } else {
-        "• Calendrier d'historique modernisé avec vue thermique, filtres cliquables et balayage entre les mois.\n" +
-            "• Distinction claire entre période terminée, en vigueur et prochaine nuit (heure de Montréal).\n" +
-            "• Amélioration de la configuration iPhone (Bark) : partage du lien App Store, bouton Coller et test guidé.\n" +
-            "• Diagnostics WorkManager en temps réel avec réparation de planification et test arrière-plan isolé."
-    }
+    val notesBody = cachedReleaseNotes.takeIf { cleanCachedTag == versionName }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -580,17 +573,7 @@ private fun PostUpgradeReleaseNotesSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = "Nouveautés · Version $versionName",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-
-            Text(
-                text = notesBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ReleaseNotesContent(versionName, notesBody)
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 

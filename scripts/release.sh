@@ -103,7 +103,11 @@ case "${1:-}" in
       else
         [[ "$expected" == "$current" ]] || die "Certificat incompatible."
       fi
-      if [[ "$tag" == v2.2 ]]; then
+      if [[ -s "app/src/main/assets/releases/$version.txt" ]]; then
+        cat "app/src/main/assets/releases/$version.txt"
+        echo
+        echo "Pour installer la mise à jour, ouvrez Paramètres → À propos → Vérifier les mises à jour dans l’application."
+      elif [[ "$tag" == v2.2 ]]; then
         echo "### Mises à jour dans l’application"
         echo "À partir de cette version, les prochaines mises à jour pourront être installées depuis l’application. Le téléchargement affiche sa progression et ne laisse aucun APK dans le dossier Téléchargements. Android vous demandera de confirmer."
         echo

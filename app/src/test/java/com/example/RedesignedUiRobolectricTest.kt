@@ -29,6 +29,7 @@ import com.example.ui.screens.DailyCheckTimePickerDialog
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InAppUpdateDialog
+import com.example.ui.screens.ReleaseNotesContent
 import com.example.updates.InstallState
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
@@ -471,12 +472,18 @@ class RedesignedUiRobolectricTest {
     @Test
     fun aboutScreen_rendersDeveloperVersionUpdateAvailableReleaseNotesAndSourceDisclosure() {
         val release = GitHubReleaseInfo(
-            tagName = "v2.3",
-            releaseName = "Stationnement Blainville v2.3",
+            tagName = "v99.0",
+            releaseName = "Stationnement Blainville v99.0",
             notesPreview = "Corrections mineures et amélioration de la lisibilité.",
-            fullReleaseNotes = "Corrections mineures et amélioration de la lisibilité.",
-            releasePageUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/tag/v2.3",
-            apkDownloadUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/download/v2.3/Stationnement-Blainville.apk",
+            fullReleaseNotes = """
+                Stationnement Blainville v99.0 (versionCode: 8)
+                ### Affichage
+                Corrections mineures et amélioration de la **lisibilité**.
+                Consultez le [guide](https://github.com/imBigo/Stationnement-Blainville).
+                Certificat de signature SHA-256 : `0123456789`
+            """.trimIndent(),
+            releasePageUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/tag/v99.0",
+            apkDownloadUrl = "https://github.com/imBigo/Stationnement-Blainville/releases/download/v99.0/Stationnement-Blainville.apk",
             apkAssetName = "Stationnement-Blainville.apk",
             publishedAtIso = "2026-12-22T18:00:00Z",
             remoteVersionCode = BuildConfig.VERSION_CODE + 1,
@@ -515,7 +522,24 @@ class RedesignedUiRobolectricTest {
         // Open release notes bottom sheet
         composeRule.onNodeWithTag("github_release_notes_button").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Nouveautés · 99.0").assertExists()
+        composeRule.onNodeWithText("Affichage").assertExists()
+        composeRule.onNodeWithText("Consultez le guide.").assertExists()
+        composeRule.onNodeWithText("versionCode", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("SHA-256", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Corrections mineures et amélioration de la lisibilité.").assertExists()
+    }
+
+    @Test
+    fun installedVersion_showsBundledNotesWhenOffline() {
+        val version = BuildConfig.VERSION_NAME
+        val assets = ApplicationProvider.getApplicationContext<StationnementApplication>().assets
+        val firstLine = runCatching {
+            assets.open("releases/$version.txt").bufferedReader().use { it.readLine() }
+        }.getOrNull() ?: "Aucune nouveauté détaillée pour cette version."
+        composeRule.setContent { ReleaseNotesContent(version, null) }
+        composeRule.onNodeWithText("Nouveautés · $version").assertExists()
+        composeRule.onNodeWithText(firstLine).assertExists()
     }
 
     @Test

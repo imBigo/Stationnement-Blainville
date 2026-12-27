@@ -1,0 +1,3 @@
+• L’application reste en mode portrait sur téléphone.
+• Dans une petite fenêtre, vous pouvez saisir l’heure de vérification au clavier.
+• Les nouveautés s’affichent une seule fois par mise à jour, avec une présentation simplifiée.
