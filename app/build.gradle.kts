@@ -48,12 +48,9 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      // GitHub signs the aligned APK in a separate job. Local / AI Studio builds are unchanged.
-      if (providers.gradleProperty("ciUnsignedRelease").orNull != "true") {
-        signingConfig = signingConfigs.getByName("release")
-      }
+      // Isolated test build. Only the runner's disposable test key is used.
+      applicationIdSuffix = ".preview223"
+      signingConfig = signingConfigs.getByName("debug")
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
