@@ -86,6 +86,7 @@ import com.example.domain.NotificationFilterMode
 import com.example.ui.components.openExternalUrl
 import com.example.ui.components.shareBarkAppLink
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.withDarkContrast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -652,7 +653,7 @@ private fun BarkRecipientCleanCard(
                         disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                         disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
+                    ).withDarkContrast(),
                     modifier = Modifier.testTag("bark_recipient_switch_${recipient.id}"),
                 )
             }

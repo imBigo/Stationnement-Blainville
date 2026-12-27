@@ -67,6 +67,7 @@ import com.example.domain.NotificationFilterMode
 import com.example.notifications.NotificationSystemStatus
 import com.example.ui.components.openAndroidBatteryOptimizationSettings
 import com.example.ui.components.openAndroidNotificationSettings
+import com.example.ui.theme.withDarkContrast
 import com.example.ui.viewmodel.SettingsUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -510,7 +511,7 @@ internal fun PixelSwitchRow(
                 disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
                 disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
+            ).withDarkContrast(),
             modifier = Modifier.testTag(testTag),
         )
     }

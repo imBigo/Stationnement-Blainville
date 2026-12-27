@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -65,6 +66,7 @@ import com.example.domain.BlainvilleTimeRules
 import com.example.domain.UserPreferences
 import com.example.ui.components.openExternalUrl
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.withDarkContrast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -439,6 +441,7 @@ fun GitHubUpdateSection(
                 }
                 Switch(
                     checked = preferences.autoUpdateChecksEnabled,
+                    colors = SwitchDefaults.colors().withDarkContrast(),
                     onCheckedChange = onToggleAutoChecks,
                     modifier = Modifier.testTag("auto_update_checks_switch"),
                 )

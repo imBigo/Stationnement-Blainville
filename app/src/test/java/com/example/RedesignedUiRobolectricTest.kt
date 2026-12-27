@@ -2,7 +2,10 @@ package com.example
 
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,6 +37,8 @@ import com.example.updates.InstallState
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.StationnementBlainvilleTheme
+import com.example.ui.theme.OledSurfaceContainer
+import com.example.ui.theme.withDarkContrast
 import com.example.ui.viewmodel.HistoryDisplayMode
 import com.example.ui.viewmodel.HistoryUiState
 import com.example.ui.viewmodel.HomeUiState
@@ -56,6 +61,31 @@ class RedesignedUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun darkSwitch_separatesThumbTrackAndCard_withoutChangingLightOrActiveColors() {
+        fun contrast(a: Color, b: Color): Float {
+            val x = a.luminance() + 0.05f
+            val y = b.luminance() + 0.05f
+            return maxOf(x, y) / minOf(x, y)
+        }
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                val base = SwitchDefaults.colors()
+                val colors = base.withDarkContrast()
+                assertEquals(base.checkedTrackColor, colors.checkedTrackColor)
+                assertEquals(base.checkedThumbColor, colors.checkedThumbColor)
+                assertTrue(contrast(colors.uncheckedThumbColor, colors.uncheckedTrackColor) >= 7f)
+                assertTrue(contrast(colors.uncheckedBorderColor, OledSurfaceContainer) >= 3f)
+                assertTrue(contrast(colors.disabledCheckedThumbColor, colors.disabledCheckedTrackColor) >= 4.5f)
+                assertTrue(contrast(colors.disabledUncheckedThumbColor, colors.disabledUncheckedTrackColor) >= 4.5f)
+            }
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
+                val base = SwitchDefaults.colors()
+                assertEquals(base, base.withDarkContrast())
+            }
+        }
+    }
 
     @Test
     fun mainActivity_requestsPortraitForAllAppScreens() {

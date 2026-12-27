@@ -1,0 +1,1 @@
+En mode sombre, le curseur et le contour des interrupteurs sont plus visibles, même en position arrêt.
