@@ -110,6 +110,11 @@ case "${1:-}" in
         echo "Vous avez la 2.1.1 ? Ouvrez le fichier **$asset** ci-dessous et choisissez **Mettre à jour** sans désinstaller l’application."
         echo
         echo "Vous avez la 2.1 ou une version antérieure ? Consultez le [guide de migration](https://github.com/imBigo/Stationnement-Blainville#passer-à-la-signature-permanente) avant de désinstaller quoi que ce soit."
+      elif [[ "$tag" == v2.2.1 ]]; then
+        echo "### Affichage en mode portrait"
+        echo "Sur téléphone, l’application reste à la verticale quand vous tournez l’appareil. Dans les fenêtres de faible hauteur, vous pouvez saisir l’heure de vérification au clavier."
+        echo
+        echo "Depuis la version 2.2, ouvrez **Paramètres → À propos → Vérifier les mises à jour**, puis touchez **Mettre à jour**."
       else
         echo "Téléchargez **$asset** ci-dessous."
       fi

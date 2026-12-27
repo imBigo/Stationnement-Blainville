@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -27,12 +29,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerLayoutType
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,16 +64,27 @@ fun DailyCheckTimePickerDialog(
         is24Hour = true,
     )
     val isTooEarly = state.hour < 17
+    // Android can override portrait in multi-window mode and on large displays.
+    val compact = LocalConfiguration.current.screenHeightDp < 600
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Heure de vérification") },
         text = {
             Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TimePicker(state = state)
+                if (compact) {
+                    TimeInput(state = state, modifier = Modifier.testTag("time_picker_compact"))
+                } else {
+                    TimePicker(
+                        state = state,
+                        layoutType = TimePickerLayoutType.Vertical,
+                        modifier = Modifier.testTag("time_picker_vertical"),
+                    )
+                }
                 if (isTooEarly) {
                     Text(
                         text = "Choisissez une heure à partir de 17\u00A0h\u00A000.",

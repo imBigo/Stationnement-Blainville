@@ -1,7 +1,10 @@
 package com.example
 
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +25,7 @@ import com.example.domain.ResolvedParkingState
 import com.example.domain.UserPreferences
 import com.example.notifications.NotificationSystemStatus
 import com.example.ui.screens.AboutScreen
+import com.example.ui.screens.DailyCheckTimePickerDialog
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InAppUpdateDialog
@@ -34,6 +38,7 @@ import com.example.ui.viewmodel.HistoryUiState
 import com.example.ui.viewmodel.HomeUiState
 import com.example.ui.viewmodel.MonthlySummaryStats
 import com.example.ui.viewmodel.SettingsUiState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +55,42 @@ class RedesignedUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun mainActivity_requestsPortraitForAllAppScreens() {
+        val app = ApplicationProvider.getApplicationContext<StationnementApplication>()
+        val activity = app.packageManager.getActivityInfo(ComponentName(app, MainActivity::class.java), 0)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.screenOrientation)
+    }
+
+    @Test
+    fun dailyCheckTime_showsVerticalDialOnPhone() {
+        checkTimeDialog("time_picker_vertical")
+    }
+
+    @Test
+    @Config(qualifiers = "w760dp-h342dp-land-xhdpi")
+    fun dailyCheckTime_usesCompactInputWhenAndroidForcesAShortWindow() {
+        checkTimeDialog("time_picker_compact")
+    }
+
+    private fun checkTimeDialog(expectedPicker: String) {
+        var saved: Pair<Int, Int>? = null
+        composeRule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                DailyCheckTimePickerDialog(
+                    initialHour = 17,
+                    initialMinute = 2,
+                    onDismiss = {},
+                    onConfirm = { hour, minute -> saved = hour to minute },
+                )
+            }
+        }
+        composeRule.onNodeWithTag(expectedPicker).assertIsDisplayed()
+        composeRule.onNodeWithText("Annuler").assertIsDisplayed()
+        composeRule.onNodeWithTag("time_picker_confirm_button").assertIsDisplayed().performClick()
+        assertEquals(17 to 2, saved)
+    }
 
     @Test
     fun inAppUpdate_requiresPermissionBeforeDownloadingAndCanBeCancelled() {

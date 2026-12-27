@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.blainvilleparking.k7m2x9"
     minSdk = 24
     targetSdk = 37
-    versionCode = 5
-    versionName = "2.2"
+    versionCode = 6
+    versionName = "2.2.1"
 
     buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"imBigo/Stationnement-Blainville\"")
     buildConfigField("String", "EXPECTED_APK_FILENAME", "\"Stationnement-Blainville.apk\"")
