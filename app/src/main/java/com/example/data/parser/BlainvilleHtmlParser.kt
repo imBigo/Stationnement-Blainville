@@ -377,7 +377,7 @@ class BlainvilleHtmlParser {
     private fun isHeaderRow(col0: String, col1: String): Boolean {
         val c0 = normalizeForMatching(col0)
         val c1 = normalizeForMatching(col1)
-        val col0IsHeader = c0 == "date" || c0 == "dates" || c0 == "nuit" || c0 == "jour"
+        val col0IsHeader = DATE_HEADER_REGEX.matches(c0)
         val col1IsHeader = c1.contains("statut") ||
             c1.contains("stationnement") ||
             c1.contains("autorisation") ||
@@ -407,6 +407,7 @@ class BlainvilleHtmlParser {
         }
 
         private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+        private val DATE_HEADER_REGEX = Regex("""dates?(?:\s*\(\s*de minuit a 7\s*h\s*\))?|nuit|jour""")
         private val ISO_DATE_REGEX = Regex("^(\\d{4})-(\\d{1,2})-(\\d{1,2})$")
         private val WEEKDAY_PREFIX_REGEX = Regex(
             "^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lun\\.?|mar\\.?|mer\\.?|jeu\\.?|ven\\.?|sam\\.?|dim\\.?)\\s+",

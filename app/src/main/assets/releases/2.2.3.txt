@@ -1,1 +1,2 @@
-En mode sombre, le curseur et le contour des interrupteurs sont plus visibles, même en position arrêt.
+• En mode sombre, le curseur et le contour des interrupteurs sont plus visibles, même en position arrêt.
+• L’inspecteur de date ne signale plus l’en-tête du calendrier de la Ville comme une date invalide.

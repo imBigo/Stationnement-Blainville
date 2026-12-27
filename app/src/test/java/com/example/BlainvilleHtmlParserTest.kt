@@ -15,6 +15,39 @@ class BlainvilleHtmlParserTest {
     private val parser = BlainvilleHtmlParser()
 
     @Test
+    fun `municipal header with overnight hours produces no date warning`() {
+        val html = """
+            <table>
+              <thead><tr><th>Date (de minuit à 7 h)</th><th>Stationnement hivernal de nuit</th></tr></thead>
+              <tbody><tr><td>18 novembre 2026</td><td>Autorisé du côté des adresses paires</td></tr></tbody>
+            </table>
+        """.trimIndent()
+
+        val result = parser.parse(html, LocalDate.of(2026, 12, 27))
+        assertTrue(result.warnings.toString(), result.warnings.isEmpty())
+        val row = result.rows.single()
+        assertEquals(LocalDate.of(2026, 11, 18), row.date)
+        assertEquals(ParkingStatus.AUTHORIZED_EVEN, row.status)
+    }
+
+    @Test
+    fun `header spacing variants still leave invalid dates visible in diagnostics`() {
+        for (hour in listOf("7h", "7&nbsp;h", "7&#8239;h")) {
+            val html = """
+                <table>
+                  <tr><td>Date (de minuit à $hour)</td><td>Stationnement hivernal de nuit</td></tr>
+                  <tr><td>31 novembre 2026</td><td>Stationnement interdit</td></tr>
+                  <tr><td>30 novembre 2026</td><td>Interdit</td></tr>
+                </table>
+            """.trimIndent()
+
+            val result = parser.parse(html, LocalDate.of(2026, 12, 1))
+            assertEquals(LocalDate.of(2026, 11, 30), result.rows.single().date)
+            assertTrue(result.warnings.single().contains("31 novembre 2026"))
+        }
+    }
+
+    @Test
     fun `parses official Blainville calendar table rows accurately`() {
         val html = """
             <html><body>
