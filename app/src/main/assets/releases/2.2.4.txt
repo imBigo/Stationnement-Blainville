@@ -1,0 +1,3 @@
+• Après une coupure, l’application relance la vérification dès que possible au retour du réseau.
+• Une actualisation manuelle après l’heure prévue peut maintenant rattraper une alerte Android manquée, sans la répéter.
+• Les diagnostics indiquent quand une reprise est prévue et effacent l’erreur une fois le statut confirmé.

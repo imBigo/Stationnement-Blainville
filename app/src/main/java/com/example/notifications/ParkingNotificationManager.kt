@@ -123,6 +123,8 @@ class ParkingNotificationManager(private val context: Context) {
         val sysStatus = inspectSystemNotificationStatus()
         if (!sysStatus.hasRuntimePermission || !sysStatus.areAppNotificationsEnabled) return false
 
+        val blocked = if (status.isConfirmedOfficial) sysStatus.isStatusChannelBlocked else sysStatus.isAlertsChannelBlocked
+        if (blocked) return false
         val content = buildContent(targetDate = targetDate, status = status, isUpdate = isUpdate, isTest = isTest)
         val channelId = if (status.isConfirmedOfficial) CHANNEL_STATUS_ID else CHANNEL_ALERTS_ID
         val notificationId = if (isTest) NOTIFICATION_ID_TEST else NOTIFICATION_ID_DAILY

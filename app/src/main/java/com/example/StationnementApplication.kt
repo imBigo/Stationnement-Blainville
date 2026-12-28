@@ -12,6 +12,7 @@ import com.example.data.network.GitHubUpdateClient
 import com.example.data.parser.BlainvilleHtmlParser
 import com.example.data.repository.ParkingRepository
 import com.example.notifications.BarkDeliveryManager
+import com.example.notifications.ConfirmedStatusDelivery
 import com.example.notifications.ParkingNotificationManager
 import com.example.security.AndroidKeystoreDeviceKeyCipher
 import com.example.security.DeviceKeyCipher
@@ -78,6 +79,18 @@ class AppContainer(private val appContext: Context) {
             logSink = { level, source, message ->
                 parkingRepository.log(level, source, message)
             },
+        )
+    }
+
+    val confirmedStatusDelivery by lazy {
+        ConfirmedStatusDelivery(
+            preferences = preferencesRepository,
+            scheduler = workScheduler,
+            postAndroid = { date, status, update ->
+                notificationManager.showStatusNotification(date, status, isUpdate = update)
+            },
+            sendBark = barkDeliveryManager::deliverStatusToEnabledRecipients,
+            log = { level, source, message -> parkingRepository.log(level, source, message) },
         )
     }
 

@@ -37,6 +37,7 @@ object BlainvilleTimeRules {
     )
 
     val FALLBACK_REMINDER_TIME: LocalTime = LocalTime.of(19, 2)
+    private val CONNECTION_RETRY_SECONDS = listOf(10L, 20L, 40L, 60L, 120L, 300L)
 
     fun nowBlainville(): ZonedDateTime = ZonedDateTime.now(BLAINVILLE_ZONE)
 
@@ -260,6 +261,29 @@ object BlainvilleTimeRules {
             .firstOrNull { it.isAfter(threshold) }
     }
 
+    /** An offline phone should not wait for the next municipal publication slot. */
+    fun nextConnectionRetry(
+        now: ZonedDateTime,
+        targetDate: LocalDate,
+        consecutiveRetries: Int,
+    ): ZonedDateTime? {
+        val night = resolveNightContext(now)
+        if (night.targetRestrictionDate != targetDate ||
+            (night.phase != NightPhase.EVENING_PUBLISHED_WINDOW && night.phase != NightPhase.ACTIVE_NIGHT)
+        ) return null
+
+        val index = consecutiveRetries.coerceIn(0, CONNECTION_RETRY_SECONDS.lastIndex)
+        val candidate = night.evaluatedAt.plusSeconds(CONNECTION_RETRY_SECONDS[index])
+        val nextSlot = nextRetrySlotAfter(now, targetDate)
+        if (nextSlot != null) return minOf(candidate, nextSlot)
+
+        // Also protect a user-selected check later than 19:00, without polling all night.
+        if (consecutiveRetries >= CONNECTION_RETRY_SECONDS.lastIndex ||
+            isRestrictionDateExpired(targetDate, candidate)
+        ) return null
+        return candidate
+    }
+
     /**
      * Returns the independent local fallback reminder time (~19:02 America/Toronto) on the evening
      * preceding [targetRestrictionDate].
@@ -295,8 +319,9 @@ object BlainvilleTimeRules {
         checkHour: Int,
         checkMinute: Int,
         hasConfirmedStatusForTargetNight: Boolean,
-    ): Boolean {
-        if (hasConfirmedStatusForTargetNight) return false
+    ): Boolean = !hasConfirmedStatusForTargetNight && isCheckDue(now, checkHour, checkMinute)
+
+    fun isCheckDue(now: ZonedDateTime, checkHour: Int, checkMinute: Int): Boolean {
         val context = resolveNightContext(now)
         return when (context.phase) {
             NightPhase.ACTIVE_NIGHT -> true

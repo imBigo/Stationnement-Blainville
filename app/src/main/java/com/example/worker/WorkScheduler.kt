@@ -51,8 +51,10 @@ class WorkScheduler(
         )
         val delayMillis = BlainvilleTimeRules.delayUntil(now, nextRun).toMillis()
 
+        // Run even during a handoff between Wi-Fi and cellular. This arms the offline
+        // reminder and the network-constrained retry even if the first request fails.
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .setRequiresCharging(false)
             .setRequiresBatteryNotLow(false)
             .setRequiresStorageNotLow(false)
@@ -61,6 +63,7 @@ class WorkScheduler(
 
         val inputData = Data.Builder()
             .putString(KEY_RUN_TYPE, RUN_TYPE_DAILY)
+            .putString(KEY_TARGET_DATE_ISO, nextRun.toLocalDate().plusDays(1).toString())
             .build()
 
         val request = OneTimeWorkRequestBuilder<DailyParkingCheckWorker>()
@@ -70,13 +73,14 @@ class WorkScheduler(
             .addTag(TAG_PARKING_WORK)
             .build()
 
+        // REPLACE can stop the worker that is currently scheduling tomorrow's check.
+        preferencesRepository.recordNextScheduledRun(nextRun.toInstant().toEpochMilli())
         workManager.enqueueUniqueWork(
             WORK_NAME_DAILY_CHECK,
             ExistingWorkPolicy.REPLACE,
             request,
         )
 
-        preferencesRepository.recordNextScheduledRun(nextRun.toInstant().toEpochMilli())
         return nextRun
     }
 
@@ -123,6 +127,10 @@ class WorkScheduler(
             prefs.notificationsEnabled && notificationSystemStatus.isBlockedByAndroid ->
                 ServiceHealthLevel.CHECK_CONFIG to
                     "Tâche planifiée, mais Android bloque actuellement les notifications."
+
+            !prefs.lastBackgroundErrorMessage.isNullOrBlank() && retryInfos.any { !it.state.isFinished } ->
+                ServiceHealthLevel.ACTIVE to
+                    "Nouvel essai automatique prévu dès que la connexion le permettra."
 
             !prefs.lastBackgroundErrorMessage.isNullOrBlank() ->
                 ServiceHealthLevel.CHECK_CONFIG to
@@ -238,14 +246,21 @@ class WorkScheduler(
     }
 
     /**
-     * Schedules the next retry check (17:15, 17:30, 18:00, 18:30, 19:00 America/Toronto)
-     * when the target date is missing or network/parsing failed.
+     * Persist the retry number across process restarts. A missing publication keeps
+     * the normal slots. Only a connection failure uses the faster schedule.
      */
     fun scheduleNextRetry(
         targetRestrictionDate: LocalDate,
         now: ZonedDateTime = BlainvilleTimeRules.nowBlainville(),
+        connectionFailure: Boolean = false,
+        consecutiveRetries: Int = 0,
+        fromRetry: Boolean = false,
     ): ZonedDateTime? {
-        val nextSlot = BlainvilleTimeRules.nextRetrySlotAfter(now, targetRestrictionDate) ?: return null
+        val nextSlot = if (connectionFailure) {
+            BlainvilleTimeRules.nextConnectionRetry(now, targetRestrictionDate, consecutiveRetries)
+        } else {
+            BlainvilleTimeRules.nextRetrySlotAfter(now, targetRestrictionDate)
+        } ?: return null
         val delayMillis = BlainvilleTimeRules.delayUntil(now, nextSlot).toMillis()
 
         val constraints = Constraints.Builder()
@@ -259,6 +274,7 @@ class WorkScheduler(
         val inputData = Data.Builder()
             .putString(KEY_RUN_TYPE, RUN_TYPE_RETRY)
             .putString(KEY_TARGET_DATE_ISO, targetRestrictionDate.toString())
+            .putInt(KEY_CONNECTION_RETRIES, if (connectionFailure) consecutiveRetries + 1 else 0)
             .build()
 
         val request = OneTimeWorkRequestBuilder<DailyParkingCheckWorker>()
@@ -270,7 +286,7 @@ class WorkScheduler(
 
         workManager.enqueueUniqueWork(
             WORK_NAME_RETRY_CHECK,
-            ExistingWorkPolicy.REPLACE,
+            if (fromRetry) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
             request,
         )
         return nextSlot
@@ -405,8 +421,9 @@ class WorkScheduler(
         workManager.cancelUniqueWork(WORK_NAME_BARK_RETRY)
     }
 
-    fun cancelRetriesAndFallback() {
-        workManager.cancelUniqueWork(WORK_NAME_RETRY_CHECK)
+    fun finishConfirmedCheck(fromRetry: Boolean) {
+        // A retry must be allowed to finish normally, including any pending Bark submission.
+        if (!fromRetry) workManager.cancelUniqueWork(WORK_NAME_RETRY_CHECK)
         workManager.cancelUniqueWork(WORK_NAME_FALLBACK_REMINDER)
     }
 
@@ -461,12 +478,13 @@ class WorkScheduler(
 
         const val KEY_RUN_TYPE = "run_type"
         const val KEY_TARGET_DATE_ISO = "target_date_iso"
+        const val KEY_CONNECTION_RETRIES = "connection_retries"
         const val KEY_BARK_STATUS_NAME = "bark_status_name"
         const val KEY_BARK_IS_FALLBACK = "bark_is_fallback"
         const val RUN_TYPE_DAILY = "DAILY"
         const val RUN_TYPE_RETRY = "RETRY"
 
-        const val BARK_INITIAL_BACKOFF_SECONDS = 60L
+        const val BARK_INITIAL_BACKOFF_SECONDS = 15L
         const val DIAGNOSTIC_TEST_MIN_DELAY_SECONDS = 60L
     }
 }

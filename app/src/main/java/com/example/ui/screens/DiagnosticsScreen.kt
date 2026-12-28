@@ -90,7 +90,11 @@ fun DiagnosticsScreen(
     var showTestDialog by remember { mutableStateOf(false) }
     var showLogsExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(
+        prefs.lastBackgroundErrorEpochMillis,
+        prefs.lastAndroidNotificationEpochMillis,
+        prefs.nextScheduledRunEpochMillis,
+    ) {
         onRefreshDiagnostics()
     }
 

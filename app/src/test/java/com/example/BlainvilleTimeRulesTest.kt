@@ -308,4 +308,23 @@ class BlainvilleTimeRulesTest {
             BlainvilleTimeRules.formatRefreshTimestampFr(olderDate, now),
         )
     }
+
+    @Test
+    fun `connection retries start in seconds and preserve publication slots and the night boundary`() {
+        val now = ZonedDateTime.of(2026, 12, 28, 17, 2, 0, 0, blainvilleZone)
+        val date = now.toLocalDate().plusDays(1)
+        val rules = BlainvilleTimeRules
+        listOf(10L, 20L, 40L, 60L, 120L, 300L, 300L).forEachIndexed { index, seconds ->
+            assertEquals(now.plusSeconds(seconds), rules.nextConnectionRetry(now, date, index))
+        }
+        assertEquals(now.withMinute(15), rules.nextConnectionRetry(now.withMinute(14), date, 5))
+        assertEquals(now.withMinute(15), rules.nextRetrySlotAfter(now, date))
+        assertNull(rules.nextConnectionRetry(now, date.minusDays(1), 0))
+        assertNull(rules.nextConnectionRetry(now.withHour(16), date, 0))
+        val early = date.atTime(6, 59, 55).atZone(blainvilleZone)
+        assertNull(rules.nextConnectionRetry(early, date, 0))
+        val late = now.withHour(20)
+        assertEquals(late.plusSeconds(10), rules.nextConnectionRetry(late, date, 0))
+        assertNull(rules.nextConnectionRetry(late, date, 5))
+    }
 }

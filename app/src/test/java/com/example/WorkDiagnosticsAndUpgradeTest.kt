@@ -3,14 +3,19 @@ package com.example
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.example.data.bark.BarkBatchDeliveryReport
 import com.example.data.local.PreferencesRepository
 import com.example.domain.BlainvilleTimeRules
+import com.example.domain.ParkingStatus
 import com.example.domain.ServiceHealthLevel
+import com.example.notifications.ConfirmedStatusDelivery
 import com.example.notifications.NotificationSystemStatus
 import com.example.worker.WorkScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -216,5 +221,76 @@ class WorkDiagnosticsAndUpgradeTest {
         assertEquals("LIST", preferencesRepository.getPreferences().historyDisplayMode)
         preferencesRepository.setHistoryDisplayMode("CALENDAR")
         assertEquals("CALENDAR", preferencesRepository.getPreferences().historyDisplayMode)
+    }
+
+    @Test
+    fun `offline daily check keeps an independent reminder and one connected retry in ten seconds`() = runTest {
+        val now = ZonedDateTime.of(2026, 12, 28, 17, 2, 0, 0, BlainvilleTimeRules.BLAINVILLE_ZONE)
+        val target = now.toLocalDate().plusDays(1)
+        val wm = WorkManager.getInstance(context)
+        fun active(name: String) = wm.getWorkInfosForUniqueWork(name).get().filterNot { it.state.isFinished }
+        workScheduler.scheduleNextDailyCheck(now)
+        workScheduler.scheduleFallbackReminder(target, now)
+        preferencesRepository.recordBackgroundError("Connexion indisponible")
+        repeat(2) {
+            assertEquals(now.plusSeconds(10), workScheduler.scheduleNextRetry(target, now, connectionFailure = true))
+        }
+        val retry = active(WorkScheduler.WORK_NAME_RETRY_CHECK).single()
+        assertEquals(10_000L, retry.initialDelayMillis)
+        assertEquals(NetworkType.CONNECTED, retry.constraints.requiredNetworkType)
+        val daily = active(WorkScheduler.WORK_NAME_DAILY_CHECK).single()
+        val reminder = active(WorkScheduler.WORK_NAME_FALLBACK_REMINDER).single()
+        assertEquals(NetworkType.NOT_REQUIRED, daily.constraints.requiredNetworkType)
+        assertEquals(NetworkType.NOT_REQUIRED, reminder.constraints.requiredNetworkType)
+        val diag = workScheduler.inspectWorkManagerDiagnostics(
+            preferencesRepository.getPreferences(), false, grantedNotificationStatus, now,
+        )
+        assertEquals(ServiceHealthLevel.ACTIVE, diag.healthLevel)
+        assertTrue(diag.healthSummaryFr.contains("essai automatique"))
+        // A successful retry must not cancel itself before Android can post the notification.
+        workScheduler.finishConfirmedCheck(fromRetry = true)
+        assertEquals(retry.id, active(WorkScheduler.WORK_NAME_RETRY_CHECK).single().id)
+        assertTrue(active(WorkScheduler.WORK_NAME_FALLBACK_REMINDER).isEmpty())
+        assertEquals(daily.id, active(WorkScheduler.WORK_NAME_DAILY_CHECK).single().id)
+    }
+
+    @Test
+    fun `manual refresh and reconnect racing after a failure post one Android alert and clear diagnostics`() = runTest {
+        var now = ZonedDateTime.of(2026, 12, 28, 17, 1, 0, 0, BlainvilleTimeRules.BLAINVILLE_ZONE)
+        val date = now.toLocalDate().plusDays(1)
+        preferencesRepository.setDailyCheckTime(17, 2)
+        val receipts = mutableListOf<Boolean>()
+        val delivery = ConfirmedStatusDelivery(
+            preferencesRepository, workScheduler,
+            postAndroid = { _, _, update -> receipts.add(update) },
+            sendBark = { _, _, _ -> BarkBatchDeliveryReport(emptyList()) },
+            log = { _, _, _ -> },
+            clock = { now },
+        )
+        delivery.deliver(date, ParkingStatus.AUTHORIZED_ODD)
+        assertTrue(receipts.isEmpty())
+        now = now.withMinute(2)
+        preferencesRepository.recordBackgroundError("Connexion indisponible")
+        workScheduler.scheduleNextRetry(date, now, connectionFailure = true)
+        workScheduler.scheduleFallbackReminder(date, now)
+        now = now.withMinute(4)
+        val manual = launch { delivery.deliver(date, ParkingStatus.AUTHORIZED_ODD) }
+        val retry = launch { delivery.deliver(date, ParkingStatus.AUTHORIZED_ODD, fromRetry = true) }
+        manual.join()
+        retry.join()
+        assertEquals(listOf(false), receipts)
+        val prefs = preferencesRepository.getPreferences()
+        assertEquals(date.toString(), prefs.lastNotifiedDateIso)
+        assertNotNull(prefs.lastAndroidNotificationEpochMillis)
+        assertTrue(prefs.lastBackgroundErrorMessage == null && prefs.lastBackgroundErrorEpochMillis == null)
+        val wm = WorkManager.getInstance(context)
+        for (name in listOf(WorkScheduler.WORK_NAME_RETRY_CHECK, WorkScheduler.WORK_NAME_FALLBACK_REMINDER)) {
+            assertTrue(wm.getWorkInfosForUniqueWork(name).get().all { it.state.isFinished })
+        }
+        delivery.deliver(date, ParkingStatus.PROHIBITED)
+        assertEquals(listOf(false, true), receipts)
+        now = date.atTime(7, 0).atZone(BlainvilleTimeRules.BLAINVILLE_ZONE)
+        delivery.deliver(date, ParkingStatus.AUTHORIZED_EVEN)
+        assertEquals(listOf(false, true), receipts)
     }
 }

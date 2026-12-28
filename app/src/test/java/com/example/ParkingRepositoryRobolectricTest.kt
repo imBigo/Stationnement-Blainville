@@ -64,6 +64,41 @@ class ParkingRepositoryRobolectricTest {
     }
 
     @Test
+    fun `brief connection loss followed by a published night returns the correct status`() = runTest {
+        val prefs = createPrefs(this, "reconnect")
+        val start = ZonedDateTime.of(2026, 12, 28, 17, 2, 0, 0, blainvilleZone)
+        val target = LocalDate.of(2026, 12, 29)
+        var attempts = 0
+        val fetcher = object : MunicipalHtmlFetcher {
+            override suspend fun fetchOvernightParkingHtml(): FetchHtmlResult {
+                attempts++
+                if (attempts < 3) return FetchHtmlResult.Failure(
+                    "Connexion indisponible", "UnknownHostException", isConnectionFailure = true,
+                )
+                return FetchHtmlResult.Success(
+                    """<table><tr><th>Date</th><th>Stationnement</th></tr>
+                       <tr><td>29 décembre 2026</td><td>Interdit</td></tr></table>""",
+                    200, start.plusSeconds(30).toInstant().toEpochMilli(),
+                )
+            }
+        }
+        val repo = ParkingRepository(fetcher, BlainvilleHtmlParser(), db.parkingDao(), db.diagnosticLogDao(), prefs)
+        var time = start
+        repeat(2) { retry ->
+            val outcome = repo.refreshFromOfficialSource("WORKER", now = time)
+            assertFalse(outcome.confirmedForTargetNight)
+            assertTrue(outcome.resolvedState.isConnectionFailure)
+            time = requireNotNull(BlainvilleTimeRules.nextConnectionRetry(time, target, retry))
+        }
+        assertEquals(start.plusSeconds(30), time)
+        val recovered = repo.refreshFromOfficialSource("RETRY", now = time)
+        assertTrue(recovered.confirmedForTargetNight)
+        assertEquals(ParkingStatus.PROHIBITED, recovered.resolvedState.status)
+        assertEquals(target, recovered.resolvedState.targetDate)
+        assertTrue(prefs.getPreferences().lastErrorMessage == null)
+    }
+
+    @Test
     fun `network failure records error and never presents expired status as current`() = runTest {
         val prefsRepo = createPrefs(this, "net_fail")
         val failingFetcher = object : MunicipalHtmlFetcher {

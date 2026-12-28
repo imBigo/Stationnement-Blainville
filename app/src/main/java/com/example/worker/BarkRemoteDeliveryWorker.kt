@@ -108,6 +108,6 @@ class BarkRemoteDeliveryWorker(
     }
 
     companion object {
-        const val MAX_RETRY_ATTEMPTS = 5
+        const val MAX_RETRY_ATTEMPTS = 7
     }
 }

@@ -36,6 +36,10 @@ class FallbackReminderWorker(
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             ?: nightContext.targetRestrictionDate
 
+        if (targetDate != nightContext.targetRestrictionDate ||
+            BlainvilleTimeRules.isRestrictionDateExpired(targetDate, now)
+        ) return Result.success()
+
         val record = repository.getRecordForDate(targetDate)
         val hasConfirmed = record?.toParkingStatus()?.isConfirmedOfficial == true
         val prefs = prefsRepo.getPreferences()
