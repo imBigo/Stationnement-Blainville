@@ -117,9 +117,7 @@ class HomeViewModel(
                     else -> null
                 }
 
-                if (outcome.confirmedForTargetNight && resolved.status.isConfirmedOfficial) {
-                    statusDelivery.deliver(resolved.targetDate, resolved.status)
-                }
+                statusDelivery.deliverIfConfirmed(outcome)
 
                 _uiState.update {
                     it.copy(

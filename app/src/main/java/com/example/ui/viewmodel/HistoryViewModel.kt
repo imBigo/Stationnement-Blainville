@@ -9,6 +9,7 @@ import com.example.data.local.PreferencesRepository
 import com.example.data.repository.ParkingRepository
 import com.example.domain.BlainvilleTimeRules
 import com.example.domain.ParkingStatus
+import com.example.notifications.ConfirmedStatusDelivery
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +95,7 @@ private data class HistorySelectionState(
 
 class HistoryViewModel(
     private val repository: ParkingRepository,
+    private val statusDelivery: ConfirmedStatusDelivery,
     private val preferencesRepository: PreferencesRepository? = null,
     private val nowProvider: () -> ZonedDateTime = { BlainvilleTimeRules.nowBlainville() },
 ) : ViewModel() {
@@ -265,7 +267,8 @@ class HistoryViewModel(
         viewModelScope.launch {
             isRefreshingFlow.value = true
             try {
-                repository.refreshFromOfficialSource(source = "HISTORY", forceNetwork = true)
+                val outcome = repository.refreshFromOfficialSource(source = "HISTORY", forceNetwork = true)
+                statusDelivery.deliverIfConfirmed(outcome)
             } finally {
                 isRefreshingFlow.value = false
             }
@@ -279,6 +282,7 @@ class HistoryViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     return HistoryViewModel(
                         repository = container.parkingRepository,
+                        statusDelivery = container.confirmedStatusDelivery,
                         preferencesRepository = container.preferencesRepository,
                     ) as T
                 }

@@ -79,9 +79,7 @@ class RefreshParkingWidgetAction : ActionCallback {
             source = "WIDGET",
             forceNetwork = true,
         )
-        if (outcome.confirmedForTargetNight && outcome.resolvedState.status.isConfirmedOfficial) {
-            container.workScheduler.cancelRetriesAndFallback()
-        }
+        container.confirmedStatusDelivery.deliverIfConfirmed(outcome)
         ParkingWidgetUpdater.updateAllWidgets(context)
     }
 }
