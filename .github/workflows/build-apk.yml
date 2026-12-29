@@ -14,26 +14,15 @@ jobs:
           python3 - <<'PY'
           import re, subprocess, html
           def get(path):
-              data = subprocess.check_output(['curl','-fsSL','--max-time','20','--proto','=https','--max-filesize','5000000','https://blainville.ca/'+path]).decode()
+              data = subprocess.check_output(['curl','-fsSL','--max-time','20','--proto','=https','--max-filesize','22000000','https://blainville.ca/'+path]).decode()
               return html.unescape(data).replace(r'\/','/')
-          from urllib.parse import urlparse
-          slugs=['alencon','blainville','bolivars','chante-bois','dubreuil','fontainebleau','henri-dunant','hirondelles','jacques-viger','marc-aurele-fortin','parc-equestre','pedro-da-silva','maurice-tessier']
-          for slug in slugs:
-              try: doc=get('carte-interactive/'+slug)
-              except Exception: continue
-              print(slug,re.findall(r'data-markerId="(\d+)"',doc),re.findall(r'45\.[0-9]{4,}.{1,9}73\.[0-9]+',doc))
-              if slug != 'blainville': continue
-              for s in re.findall(r'<script[^>]+src="([^"]+)"',doc):
-                  url=urlparse(s)
-                  if url.netloc not in ['','blainville.ca']: continue
-                  print('asset',url.path[:180])
-                  if 'framework' in s: continue
-                  try: script=get(s.split('blainville.ca')[-1].lstrip('/'))
-                  except Exception: continue
-                  print('paths',sorted(set(re.findall(r"""["'](/[\w/-]*(?:map|json|marqueur|poi|marker|carte)[\w./-]*)["']""",script,re.I)))[:45])
-                  for m in list(re.finditer(r'markerId|mapRoot|/carte-interactive|\.geojson|\.json\b|\.getJSON\(',script))[:18]:
-                      snippet=script[m.start()-85:m.end()+85]
-                      if 'key' not in snippet.lower(): print(snippet)
-              for line in doc.splitlines():
-                  if re.search('marker|json|assets/.+js|ajax|mapRoot',line,re.I) and 'key' not in line.lower() and 'token' not in line.lower():print(line.strip()[:160])
+          for slug in ['marc-aurele-fortin','maurice-tessier']:
+              doc=get('carte-interactive/'+slug)
+              print(slug, re.findall(r'google\.[^ "]*maps[^ "]+', doc)[:2],re.findall(r'data-markerId="([^"]+)"',doc))
+          script=get('themes/blainville/assets/dist/build.js')
+          print(len(script))
+          print('paths',sorted(set(re.findall(r"""["'](/[\w/-]*(?:map|json|marqueur|poi|marker|carte)[\w./-]*)["']""",script,re.I)))[:45])
+          for m in list(re.finditer(r'markerId|mapRoot|/carte-interactive|\.geojson|\.json\b|\.getJSON\(|onGetMarkers|HTMLMarker\.activate|45\.6\d{4,}',script))[-28:]:
+              snippet=script[m.start()-95:m.end()+125]
+              if 'key' not in snippet.lower(): print(snippet)
           PY
