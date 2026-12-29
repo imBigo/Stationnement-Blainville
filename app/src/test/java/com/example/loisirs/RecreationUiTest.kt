@@ -19,18 +19,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h780dp-xxhdpi")
 class RecreationUiTest {
     @get:Rule val rule = createComposeRule()
 
+    private val whenOpen = LocalDateTime.parse("2026-12-29T11:30")
     private val sample = """
         <ul class="drawers plus">
         <li id="rubriqueparc-hiver"><div class="toggle">
           <h5>Anneau de glace</h5><h4>Parc équestre</h4><p class="etat">Ouvert</p></div>
           <div class="drawer"><div class="dynamic"><p>12, rue Exemple</p>
-          <h4>Horaire</h4><ul><li>9 h à 22 h</li></ul></div></div></li>
+          <a class="carte" href="/carte-interactive/parc-equestre">Voir</a>
+          <h4>Horaire</h4><ul><li>16 h 30 à 22 h</li></ul>
+          <h4>Horaire des Fêtes</h4><ul><li>28 décembre : 9 h à 16 h</li><li>29 décembre : 9 h à 22 h</li></ul></div></div></li>
         <li id="rubriqueparc-hiver-2"><div class="toggle">
           <h5>Patinoire avec bandes</h5><h4>Parc équestre</h4><p class="etat">Fermé</p></div></li>
         <li id="rubriqueparc-est"><div class="toggle">
@@ -42,7 +46,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, favorites, {}, {}) { favorites = setOf(it) }
+                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
             }
         }
         rule.onNodeWithTag("star_parc equestre").performClick()
@@ -53,7 +57,10 @@ class RecreationUiTest {
         rule.onNodeWithText("Avec bandes").assertDoesNotExist()
         rule.onNodeWithText("Anneau de glace").performClick()
         rule.onNodeWithText("12, rue Exemple").assertIsDisplayed()
-        rule.onNodeWithText("9 h à 22 h").assertExists()
+        rule.onNodeWithText("9 h à 22 h").assertIsDisplayed()
+        rule.onNodeWithTag("today_hours").assertIsDisplayed()
+        rule.onNodeWithText("Avec bandes").assertIsDisplayed()
+        rule.onNodeWithText("16 h 30 à 22 h").assertDoesNotExist()
     }
 
     @Test fun searchAndChangeSportInLightMode() {
@@ -61,7 +68,7 @@ class RecreationUiTest {
         var chosen = Sport.ICE
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
-                RecreationScreen(Sport.ICE, board, emptySet(), { chosen = it }, {}, {})
+                RecreationScreen(Sport.ICE, board, emptySet(), { chosen = it }, {}, whenOpen) {}
             }
         }
         rule.onNodeWithText("Réessayer").assertIsDisplayed()
@@ -71,6 +78,35 @@ class RecreationUiTest {
         rule.onNodeWithText("Parc équestre").assertIsDisplayed()
         rule.onNodeWithText("Baseball").performClick()
         rule.runOnIdle { assertEquals(Sport.BALL, chosen) }
+    }
+
+    @Test fun mapZoomAndParkSheetWithoutNetwork() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+            }
+        }
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("park_map").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Agrandir la carte").performClick()
+        rule.onNodeWithContentDescription("Voir tous les parcs").performClick()
+        rule.onNodeWithTag("pin_parc equestre").performClick()
+        rule.onNodeWithTag("park_details").assertIsDisplayed()
+        rule.onNodeWithText("Avec bandes").assertExists()
+        rule.onNodeWithText("Anneau de glace").assertExists()
+    }
+
+    @Test fun pullAtTopRefreshesOnce() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        var refreshes = 0
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, { refreshes++ }, whenOpen) {}
+            }
+        }
+        rule.onNodeWithTag("pull_parks").performTouchInput { swipeDown() }
+        rule.runOnIdle { assertEquals(1, refreshes) }
     }
 
     @Test fun offlineCachePersistenceAndIsolation() = runBlocking {

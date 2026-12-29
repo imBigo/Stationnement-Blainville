@@ -14,7 +14,7 @@ internal enum class Sport(val label: String, val slug: String) {
 }
 
 internal enum class Condition(val label: String) {
-    OPEN("Ouvert"), CLOSED("Fermé"), TEMPORARY("Fermé temporairement"), UNKNOWN("À vérifier")
+    OPEN("Ouvert"), OUTSIDE("Hors horaire"), CLOSED("Fermé"), TEMPORARY("Fermé temporairement"), UNKNOWN("À vérifier")
 }
 
 internal data class Hours(val title: String, val lines: List<String>)

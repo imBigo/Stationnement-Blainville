@@ -65,6 +65,15 @@ class FacilitiesTest {
             assertTrue(list.any { it.condition != Condition.UNKNOWN })
             assertTrue(list.any { it.address.isNotBlank() })
             assertNotNull(report.published)
+            val time = java.time.LocalDateTime.parse("2026-12-29T16:45")
+            val points = list.mapNotNull { it.point }.distinct()
+            val holidays = list.filter { it.hours.schedule(time.toLocalDate()).today?.day == "29 décembre" }
+            println("Municipal $sport • ${points.size} parcs géolocalisés • ${holidays.size} horaires du 29 décembre")
+            assertTrue(list.all { it.point != null })
+            if (sport == Sport.ICE && holidays.isNotEmpty()) {
+                assertTrue(holidays.all { it.hours.schedule(time.toLocalDate())
+                    .condition(Condition.OPEN, time.toLocalTime()) == Condition.OPEN })
+            }
         }
     }
 }

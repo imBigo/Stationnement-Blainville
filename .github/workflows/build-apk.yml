@@ -1,38 +1,82 @@
-name: Vérifier les repères municipaux de Blainville
+name: Blainville Loisirs · essai indépendant
 on:
   push:
     branches: [preview/loisirs]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  reperes:
+  preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 18
+    env:
+      BL_VILLE: ${{ github.workspace }}/build/municipal
     steps:
-      - name: Relever les coordonnées publiques des parcs et les horaires
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Vérifier les deux pages municipales si disponibles
+        run: |
+          mkdir -p "$BL_VILLE"
+          for page in etat-des-patinoires etat-des-terrains-de-baseball; do
+            if curl -fsSL --max-time 20 --proto '=https' --max-filesize 2000000 \
+              "https://blainville.ca/activites/installations-recreatives/$page" -o "$BL_VILLE/$page.tmp" &&
+              grep -q 'drawers' "$BL_VILLE/$page.tmp"; then
+              mv "$BL_VILLE/$page.tmp" "$BL_VILLE/$page"
+            else
+              echo "::warning::Consultation indisponible pour $page"
+            fi
+          done
+      - name: Tester et compiler la version d’essai
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+      - name: Bilan des tests
+        if: always()
         run: |
           python3 - <<'PY'
-          import re, subprocess, html
-          def get(path):
-              data = subprocess.check_output(['curl','-fsSL','--max-time','20','--proto','=https','--max-filesize','22000000','https://blainville.ca/'+path]).decode()
-              return html.unescape(data).replace(r'\/','/')
-          import json
-          data=json.loads(get('api/v1/pois'))
-          slugs='alencon blainville bolivars chante-bois dubreuil fontainebleau henri-dunant hirondelles jacques-viger marc-aurele-fortin parc-equestre pedro-da-silva maurice-tessier'.split()
-          print(type(data),len(data))
-          def walk(row):
-              if isinstance(row, list):
-                  for r in row:walk(r)
-              elif isinstance(row,dict):
-                  if row.get('slug') in slugs:
-                      print(row['slug'],{k:v for k,v in row.items() if k in ('id','name','title','lat','latitude','longitude','lng','lon','coordinates','location','address','position','postal_code','geo')})
-                      if row['slug']=='blainville':print(list(row),str(row)[:440])
-                  else:
-                      for v in row.values():walk(v)
-          walk(data)
-          for page in ['etat-des-patinoires','etat-des-terrains-de-baseball']:
-              doc=get('activites/installations-recreatives/'+page)
-              for row in doc.split('class="toggle')[1:]:
-                  if 'class="etat' not in row: continue
-                  print(re.findall(r'<h[45][^>]*>([^<]+)',row)[:6],re.findall(r'/carte-interactive/([\w-]+)',row)[:1])
+          import glob, xml.etree.ElementTree as ET
+          results = [ET.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          for node in results:
+              for line in node.findtext('system-out','').splitlines():
+                  if line.startswith('Municipal '): print(line)
+              for case in node.findall('testcase'):
+                  if case.find('failure') is not None: print(case.attrib['name'],case.find('failure').get('message','')[:600])
+          for key in ['tests','skipped','failures','errors']: print(key,sum(int(n.get(key,0)) for n in results))
           PY
+      - name: Vérifier le paquet et la signature de test
+        run: |
+          set -euo pipefail
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9.loisirs'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Blainville Loisirs'" "$RUNNER_TEMP/badging"
+          if grep -Eq 'application-debuggable|REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"; then exit 1; fi
+          cp "$apk" Blainville-Loisirs.apk
+          sha256sum Blainville-Loisirs.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blainville-Loisirs
+          path: Blainville-Loisirs.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Préparer le dépôt indépendant pour clonage hors ligne
+        run: |
+          git bundle create Blainville-Loisirs.bundle HEAD refs/heads/preview/loisirs
+          git bundle verify Blainville-Loisirs.bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Depot-Blainville-Loisirs
+          path: Blainville-Loisirs.bundle
+          if-no-files-found: error
+          retention-days: 14
