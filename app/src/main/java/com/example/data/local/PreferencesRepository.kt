@@ -25,9 +25,12 @@ private val Context.stationnementDataStore: DataStore<Preferences> by preference
     name = "stationnement_blainville_prefs",
 )
 
-class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
+class PreferencesRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val enableParkingAlertsByDefault: Boolean = true,
+) {
 
-    constructor(context: Context) : this(context.applicationContext.stationnementDataStore)
+    constructor(context: Context) : this(context.applicationContext.stationnementDataStore, enableParkingAlertsByDefault = false)
 
     val preferencesFlow: Flow<UserPreferences> = dataStore.data.map { prefs ->
         val rawHour = prefs[KEY_DAILY_CHECK_HOUR] ?: BlainvilleTimeRules.DEFAULT_CHECK_HOUR
@@ -37,7 +40,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val effectiveRepo = GitHubUpdateClient.resolveEffectiveRepoSlug(prefs[KEY_GITHUB_REPO_SLUG])
 
         UserPreferences(
-            notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: true,
+            notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: enableParkingAlertsByDefault,
             dailyCheckHour = clamped.hour,
             dailyCheckMinute = clamped.minute,
             notificationFilterMode = NotificationFilterMode.fromNameOrDefault(prefs[KEY_NOTIFICATION_FILTER]),
@@ -59,7 +62,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             lastDiagnosticTestSucceeded = prefs[KEY_LAST_DIAG_TEST_SUCCEEDED],
             lastSeenAppVersionCode = prefs[KEY_LAST_SEEN_APP_VERSION_CODE],
             githubRepoSlug = effectiveRepo,
-            autoUpdateChecksEnabled = prefs[KEY_AUTO_UPDATE_CHECKS_ENABLED] ?: true,
+            autoUpdateChecksEnabled = false, // No production update channel for the preview.
             lastUpdateCheckEpochMillis = prefs[KEY_LAST_UPDATE_CHECK_EPOCH],
             lastNotifiedUpdateTag = prefs[KEY_LAST_NOTIFIED_UPDATE_TAG],
             cachedLatestReleaseTag = prefs[KEY_CACHED_RELEASE_TAG],

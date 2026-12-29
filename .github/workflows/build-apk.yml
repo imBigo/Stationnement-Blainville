@@ -14,15 +14,15 @@ jobs:
     env:
       BL_VILLE: ${{ github.workspace }}/build/municipal
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Vérifier les deux pages municipales si disponibles
         run: |
           mkdir -p "$BL_VILLE"
@@ -35,10 +35,10 @@ jobs:
               echo "::warning::Consultation indisponible pour $page"
             fi
           done
-      - name: Tester la lecture des installations
+      - name: Tester et compiler la version d’essai
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests '*FacilitiesTest*' --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
       - name: Bilan des tests
         if: always()
         run: |
@@ -52,3 +52,31 @@ jobs:
                   if case.find('failure') is not None: print(case.attrib['name'],case.find('failure').get('message','')[:600])
           for key in ['tests','skipped','failures','errors']: print(key,sum(int(n.get(key,0)) for n in results))
           PY
+      - name: Vérifier le paquet et la signature de test
+        run: |
+          set -euo pipefail
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9.loisirs'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Blainville Loisirs'" "$RUNNER_TEMP/badging"
+          if grep -Eq 'application-debuggable|REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"; then exit 1; fi
+          cp "$apk" Blainville-Loisirs.apk
+          sha256sum Blainville-Loisirs.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blainville-Loisirs
+          path: Blainville-Loisirs.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Préparer le dépôt indépendant pour clonage hors ligne
+        run: |
+          git bundle create Blainville-Loisirs.bundle HEAD refs/heads/preview/loisirs
+          git bundle verify Blainville-Loisirs.bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Depot-Blainville-Loisirs
+          path: Blainville-Loisirs.bundle
+          if-no-files-found: error
+          retention-days: 14

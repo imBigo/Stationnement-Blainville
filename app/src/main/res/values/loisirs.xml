@@ -1,0 +1,5 @@
+<resources>
+    <color name="loisirs_blue">#103355</color>
+    <string name="loisirs_name">Blainville Loisirs</string>
+    <string name="loisirs_widget">Stationnement (essai)</string>
+</resources>

@@ -37,6 +37,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.IceSkating
+import androidx.compose.material.icons.outlined.IceSkating
+import com.example.loisirs.RecreationRoute
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -99,6 +102,7 @@ import com.example.ui.viewmodel.HistoryViewModel
 import com.example.ui.viewmodel.HomeViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 
+const val ROUTE_LOISIRS = "loisirs"
 const val ROUTE_HOME = "home"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_SETTINGS = "settings"
@@ -106,7 +110,7 @@ const val ROUTE_SETTINGS_IPHONE = "settings_iphone"
 const val ROUTE_SETTINGS_DIAGNOSTICS = "settings_diagnostics"
 const val ROUTE_SETTINGS_ABOUT = "settings_about"
 
-private val TOP_LEVEL_ROUTES = setOf(ROUTE_HOME, ROUTE_HISTORY, ROUTE_SETTINGS)
+private val TOP_LEVEL_ROUTES = setOf(ROUTE_LOISIRS, ROUTE_HOME, ROUTE_HISTORY, ROUTE_SETTINGS)
 private val SETTINGS_SUB_ROUTES = setOf(
     ROUTE_SETTINGS_IPHONE,
     ROUTE_SETTINGS_DIAGNOSTICS,
@@ -123,6 +127,13 @@ private data class NavDestination(
 
 private val APP_DESTINATIONS = listOf(
     NavDestination(
+        route = ROUTE_LOISIRS,
+        label = "Loisirs",
+        selectedIcon = Icons.Filled.IceSkating,
+        unselectedIcon = Icons.Outlined.IceSkating,
+        testTag = "nav_loisirs",
+    ),
+    NavDestination(
         route = ROUTE_HOME,
         label = "Accueil",
         selectedIcon = Icons.Filled.Home,
@@ -138,7 +149,7 @@ private val APP_DESTINATIONS = listOf(
     ),
     NavDestination(
         route = ROUTE_SETTINGS,
-        label = "Paramètres",
+        label = "Réglages",
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
         testTag = "nav_settings",
@@ -216,14 +227,12 @@ fun StationnementBlainvilleApp(
     val animationsEnabled = rememberAnimationsEnabled()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
+    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_LOISIRS
     val isTopLevelRoute = currentRoute in TOP_LEVEL_ROUTES
 
-    val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
     val historyViewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(container))
     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
 
-    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val historyState by historyViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -289,7 +298,6 @@ fun StationnementBlainvilleApp(
     LaunchedEffect(openUpdates) {
         if (openUpdates) {
             navController.navigate(ROUTE_SETTINGS_ABOUT) { launchSingleTop = true }
-            settingsViewModel.checkForGitHubUpdate()
             onUpdatesOpened()
         }
     }
@@ -377,7 +385,7 @@ fun StationnementBlainvilleApp(
 
                 NavHost(
                     navController = navController,
-                    startDestination = ROUTE_HOME,
+                    startDestination = ROUTE_LOISIRS,
                     modifier = Modifier.weight(1f),
                     enterTransition = {
                         fadeIn(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
@@ -392,7 +400,13 @@ fun StationnementBlainvilleApp(
                         fadeOut(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
                     },
                 ) {
+                    composable(ROUTE_LOISIRS) {
+                        RecreationRoute(container.okHttpClient)
+                    }
+
                     composable(ROUTE_HOME) {
+                        val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
+                        val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
                         HomeScreen(
                             uiState = homeState,
                             notificationSystemStatus = notificationSystemStatus,
@@ -501,6 +515,7 @@ fun StationnementBlainvilleApp(
                         },
                     ) {
                         AboutScreen(
+                            preview = true,
                             preferences = settingsState.preferences,
                             isCheckingGithubUpdate = settingsState.isCheckingGithubUpdate,
                             githubUpdateResult = settingsState.githubUpdateResult,
