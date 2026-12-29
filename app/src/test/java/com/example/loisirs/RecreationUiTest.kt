@@ -97,6 +97,32 @@ class RecreationUiTest {
         rule.onNodeWithText("Anneau de glace").assertExists()
     }
 
+    @Test fun sharedHoursAppearOnceAndAllSurfacesRemainAccessible() {
+        val address = "38, 84e Avenue Est"
+        val common = listOf(Hours("Horaire", listOf("La semaine : 16 h 30 à 22 h")),
+            Hours("Horaire des Fêtes", listOf("28 décembre : 9 h à 22 h", "29 décembre : 9 h à 22 h")))
+        val rink = Facility("Parc Chante-Bois", "Patinoire avec bandes", Condition.OPEN, "", address,
+            Sport.ICE.url, "https://blainville.ca/carte-interactive/chante-bois", common)
+        val other = rink.copy(kind = "Patinoire sans bandes", condition = Condition.CLOSED)
+        val report = Report(null, listOf(rink, other)).atTime(whenOpen)
+        val board = Board(Snapshot(report, 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+            }
+        }
+        rule.onNodeWithText("Ouvert · 1/2").performClick()
+        rule.onNodeWithText("Avec bandes").performClick()
+        rule.onNodeWithText(address).assertIsDisplayed()
+        rule.onNodeWithText("Sans bandes").assertIsDisplayed()
+        rule.onNodeWithText("Horaire des Fêtes").assertIsDisplayed()
+        rule.onNodeWithText("29 décembre").assertIsDisplayed()
+        rule.onNodeWithText("Jours passés").assertExists()
+        rule.onNodeWithText("Choisis une surface", substring = true).assertDoesNotExist()
+        rule.onNode(hasText("Carte") and hasAnyAncestor(hasTestTag("park_details"))).performClick()
+        rule.onNodeWithTag("pin_parc chante bois").assertIsDisplayed()
+    }
+
     @Test fun pullAtTopRefreshesOnce() {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         var refreshes = 0

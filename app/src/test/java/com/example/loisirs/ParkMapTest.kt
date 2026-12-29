@@ -1,0 +1,46 @@
+package com.example.loisirs
+
+import kotlin.math.abs
+import org.junit.Assert.*
+import org.junit.Test
+
+class ParkMapTest {
+    private val pins = parkPoints.map { (id, point) ->
+        Pin(listOf(Facility(id, "Anneau de glace", Condition.OPEN, "", "",
+            "", "https://blainville.ca/carte-interactive/$id", emptyList())), point.project())
+    }
+
+    @Test fun allParksFitAndSeparateAtStreetLevel() {
+        assertEquals(13, pins.size)
+        val camera = Camera.fit(pins.map { it.world }, 328.0, 410.0)
+        assertTrue(pins.all { abs(it.world.x - camera.center.x) * camera.worldSize < 150 &&
+            abs(it.world.y - camera.center.y) * camera.worldSize < 175 })
+        val groups = clusters(pins, camera)
+        assertTrue(groups.size < pins.size)
+        assertEquals(pins.toSet(), groups.flatten().toSet())
+        assertEquals(pins.size, clusters(pins, camera.copy(zoom = 15.0)).size)
+        val tiles = camera.visibleTiles(328.0, 410.0)
+        assertTrue(tiles.size in 1..16)
+        assertTrue(tiles.all { it.url.startsWith("https://tile.openstreetmap.org/") })
+    }
+
+    @Test fun zoomKeepsThePinchAnchorAndPanningIsBounded() {
+        val camera = Camera.fit(listOf(pins.first().world), 328.0, 410.0)
+        assertEquals(15.0, camera.zoom, 0.0)
+        val next = camera.move(0.0, 0.0, 2.0, 28.0, -64.0)
+        assertEquals(camera.center.x + 28 / camera.worldSize, next.center.x + 28 / next.worldSize, 1e-9)
+        assertEquals(camera.center.y - 64 / camera.worldSize, next.center.y - 64 / next.worldSize, 1e-9)
+        val far = next.move(1e9, 1e9, 16.0, 0.0, 0.0)
+        assertEquals(ParkPoint(45.74, -73.97).project(), far.center)
+        assertEquals(17.0, far.zoom, 0.0)
+    }
+
+    @Test fun mixedParkHasAnOpeningButTheFilterKeepsOnlyTheActiveSurface() {
+        val surface = pins.first().item
+        val court = surface.copy(kind = "Patinoire avec bandes", condition = Condition.OUTSIDE)
+        val group = listOf(court, surface)
+        assertEquals(Condition.OPEN, Pin(group, pins.first().world).state)
+        assertEquals(listOf(surface), Report(null, group).byPark("", true, false, emptySet()).single())
+        assertNull(surface.copy(mapUrl = "https://blainville.ca/carte-interactive/unknown").point)
+    }
+}

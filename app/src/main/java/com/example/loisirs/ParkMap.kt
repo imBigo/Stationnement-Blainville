@@ -60,7 +60,7 @@ internal fun clusters(pins: List<Pin>, camera: Camera): List<List<Pin>> {
 
 @Composable
 internal fun ParkMap(
-    groups: List<List<Facility>>, stars: Set<String>, focus: String?,
+    groups: List<List<Facility>>, stars: Set<String>, focus: String?, focusRequest: Int,
     fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit,
     open: (Facility) -> Unit,
 ) {
@@ -81,7 +81,7 @@ internal fun ParkMap(
         val height = (constraints.maxHeight / density - 48).coerceAtLeast(1.0)
         val positions = pins.map { it.world }.sortedBy { it.x }
         val initial = Camera.fit(positions, width, height)
-        var camera by remember(positions, width, height, focus) {
+        var camera by remember(positions, width, height, focus, focusRequest) {
             val target = pins.firstOrNull { it.item.parkKey == focus }
             mutableStateOf(if (target == null) initial else Camera(target.world, 15.0))
         }
@@ -105,9 +105,12 @@ internal fun ParkMap(
                     val pin = cluster.first()
                     val multiple = cluster.size > 1
                     val key = pin.item.parkKey
-                    val description = if (multiple) "Agrandir pour voir " + cluster.size + " parcs"
+                    val description = if (multiple) "Agrandir pour voir " + cluster.size + " parcs, " +
+                        cluster.count { it.state == Condition.OPEN } + " avec une surface ouverte"
                         else pin.item.park + " · " + pin.surfaces.joinToString { it.shortName + " " + it.condition.label }
-                    val color = if (multiple) Color(0xFF2254A2) else when (pin.state) {
+                    val color = if (multiple) {
+                        if (cluster.any { it.state == Condition.OPEN }) Color(0xFF116B3B) else Color(0xFF2254A2)
+                    } else when (pin.state) {
                         Condition.OPEN -> Color(0xFF116B3B)
                         Condition.CLOSED, Condition.TEMPORARY -> Color(0xFFAA3237)
                         Condition.OUTSIDE -> Color(0xFF874C0B)
@@ -152,7 +155,7 @@ internal fun ParkMap(
                 Box(Modifier.weight(1f).fillMaxHeight().clickable {
                     openExternalUrl(context, "https://www.openstreetmap.org/copyright")
                 }.padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("© OpenStreetMap", color = colors.primary, textDecoration = TextDecoration.Underline,
+                    Text("© contributeurs OpenStreetMap", color = colors.primary, textDecoration = TextDecoration.Underline,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { tick(); camera = initial }, enabled = current != initial) {
@@ -203,8 +206,11 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
     if (tiles.any { it in images && images[it] == null }) {
         Surface(modifier = Modifier.align(Alignment.BottomCenter).padding(4.dp),
             shape = RoundedCornerShape(12.dp)) {
-            TextButton(onClick = { tick(); images.keys.toList().filter { images[it] == null }
-                .forEach { images.remove(it) }; retry++ }) {
+            TextButton(onClick = {
+                tick()
+                images.keys.toList().filter { images[it] == null }.forEach { images.remove(it) }
+                retry++
+            }) {
                 Text("Fond indisponible · Réessayer")
             }
         }

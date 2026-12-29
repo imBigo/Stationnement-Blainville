@@ -1,5 +1,7 @@
 package com.example.loisirs
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -10,39 +12,39 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.example.domain.BlainvilleTimeRules
-import kotlinx.coroutines.delay
-import java.time.LocalDateTime
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.domain.BlainvilleTimeRules
 import com.example.ui.components.openExternalUrl
 import com.example.ui.theme.*
-import kotlinx.coroutines.CancellationException
-import okhttp3.OkHttpClient
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
 
 private val localTime = DateTimeFormatter.ofPattern("d MMM à HH 'h' mm", Locale.CANADA_FRENCH)
     .withZone(BlainvilleTimeRules.BLAINVILLE_ZONE)
@@ -110,6 +112,7 @@ internal fun RecreationScreen(
     var details by remember(sport) { mutableStateOf<String?>(null) }
     var map by rememberSaveable { mutableStateOf(false) }
     var focus by remember(sport) { mutableStateOf<String?>(null) }
+    var focusRequest by remember { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
     val tick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val manual = { if (!board.loading) { tick(); refresh() } }
@@ -132,7 +135,7 @@ internal fun RecreationScreen(
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
             if (searching) {
                 OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
+                    value = query, onValueChange = { query = it; focus = null }, singleLine = true,
                     placeholder = { Text("Parc, rue ou activité") },
                     modifier = Modifier.weight(1f).testTag("facility_search"),
                     shape = RoundedCornerShape(18.dp),
@@ -193,7 +196,7 @@ internal fun RecreationScreen(
             }
             TextButton(onClick = { tick(); map = !map; focus = null },
                 contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Icon(if (map) Icons.Rounded.FormatListBulleted else Icons.Rounded.Map, null, Modifier.size(18.dp))
+                Icon(if (map) Icons.AutoMirrored.Rounded.FormatListBulleted else Icons.Rounded.Map, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(if (map) "Liste" else "Carte")
             }
@@ -229,7 +232,7 @@ internal fun RecreationScreen(
         }
         if (map && groups.isNotEmpty()) {
             source()
-            ParkMap(groups, stars, focus, fetchTile, tick, ::select)
+            ParkMap(groups, stars, focus, focusRequest, fetchTile, tick, ::select)
         } else {
             PullToRefreshBox(
                 isRefreshing = board.loading && board.snapshot != null,
@@ -264,7 +267,7 @@ internal fun RecreationScreen(
         // The filters narrow the results, never the contents of a park sheet.
         ParkDetails(report.facilities.filter { it.parkKey == item.parkKey }, item, board,
             now.toLocalDate(), item.parkKey in stars, tick, { star(item.parkKey) },
-            showMap = { focus = item.parkKey; map = true; details = null },
+            showMap = { focus = item.parkKey; focusRequest++; map = true; details = null },
             dismiss = { details = null })
     }
 }
@@ -341,5 +344,5 @@ internal fun statusIcon(status: Condition) = when (status) {
     Condition.OPEN -> Icons.Rounded.CheckCircle
     Condition.CLOSED -> Icons.Rounded.Block
     Condition.OUTSIDE, Condition.TEMPORARY -> Icons.Rounded.Schedule
-    Condition.UNKNOWN -> Icons.Rounded.HelpOutline
+    Condition.UNKNOWN -> Icons.AutoMirrored.Rounded.HelpOutline
 }
