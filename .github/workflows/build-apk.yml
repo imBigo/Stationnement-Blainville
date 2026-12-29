@@ -16,13 +16,23 @@ jobs:
           def get(path):
               data = subprocess.check_output(['curl','-fsSL','--max-time','20','--proto','=https','--max-filesize','22000000','https://blainville.ca/'+path]).decode()
               return html.unescape(data).replace(r'\/','/')
-          for slug in ['marc-aurele-fortin','maurice-tessier']:
-              doc=get('carte-interactive/'+slug)
-              print(slug, re.findall(r'google\.[^ "]*maps[^ "]+', doc)[:2],re.findall(r'data-markerId="([^"]+)"',doc))
-          script=get('themes/blainville/assets/dist/build.js')
-          print(len(script))
-          print('paths',sorted(set(re.findall(r"""["'](/[\w/-]*(?:map|json|marqueur|poi|marker|carte)[\w./-]*)["']""",script,re.I)))[:45])
-          for m in list(re.finditer(r'markerId|mapRoot|/carte-interactive|\.geojson|\.json\b|\.getJSON\(|onGetMarkers|HTMLMarker\.activate|45\.6\d{4,}',script))[-28:]:
-              snippet=script[m.start()-95:m.end()+125]
-              if 'key' not in snippet.lower(): print(snippet)
+          import json
+          data=json.loads(get('api/v1/pois'))
+          slugs='alencon blainville bolivars chante-bois dubreuil fontainebleau henri-dunant hirondelles jacques-viger marc-aurele-fortin parc-equestre pedro-da-silva maurice-tessier'.split()
+          print(type(data),len(data))
+          def walk(row):
+              if isinstance(row, list):
+                  for r in row:walk(r)
+              elif isinstance(row,dict):
+                  if row.get('slug') in slugs:
+                      print(row['slug'],{k:v for k,v in row.items() if k in ('id','name','title','lat','latitude','longitude','lng','lon','coordinates','location','address','position','postal_code','geo')})
+                      if row['slug']=='blainville':print(list(row),str(row)[:440])
+                  else:
+                      for v in row.values():walk(v)
+          walk(data)
+          for page in ['etat-des-patinoires','etat-des-terrains-de-baseball']:
+              doc=get('activites/installations-recreatives/'+page)
+              for row in doc.split('class="toggle')[1:]:
+                  if 'class="etat' not in row: continue
+                  print(re.findall(r'<h[45][^>]*>([^<]+)',row)[:6],re.findall(r'/carte-interactive/([\w-]+)',row)[:1])
           PY
