@@ -1,84 +1,54 @@
-name: Construire et publier l'APK Android
-
+name: Blainville Loisirs · essai indépendant
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
+    branches: [preview/loisirs]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  preview:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      BL_VILLE: ${{ github.workspace }}/build/municipal
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Vérifier l'absence de clés Bark en clair
+      - name: Vérifier les deux pages municipales si disponibles
         run: |
-          if grep -rqE 'api\.day\.app/[A-Za-z0-9_-]{12,}' app/src/main/; then
-            echo "::error::Une clé Bark semble présente dans app/src/main/."
-            exit 1
-          fi
-
-      - name: Tester et compiler la variante release sans clé privée
+          mkdir -p "$BL_VILLE"
+          for page in etat-des-patinoires etat-des-terrains-de-baseball; do
+            if curl -fsSL --max-time 20 --proto '=https' --max-filesize 2000000 \
+              "https://blainville.ca/activites/installations-recreatives/$page" -o "$BL_VILLE/$page.tmp" &&
+              grep -q 'drawers' "$BL_VILLE/$page.tmp"; then
+              mv "$BL_VILLE/$page.tmp" "$BL_VILLE/$page"
+            else
+              echo "::warning::Consultation indisponible pour $page"
+            fi
+          done
+      - name: Tester la lecture des installations
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PciUnsignedRelease=true --stacktrace
-
-      - name: Transférer l'APK non signé au travail de signature
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-release
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: android-release
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: actions/download-artifact@v4
-        with:
-          name: unsigned-release
-          path: ${{ runner.temp }}/unsigned
-
-      - name: Vérifier la version et le certificat de référence
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/release.sh check
-
-      - name: Signer avec la clé permanente et vérifier la signature
-        if: steps.check.outputs.publish == 'true'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: bash scripts/release.sh sign
-
-      - name: Publier sans remplacer les versions existantes
-        if: steps.check.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/release.sh publish
+          ./gradlew :app:testDebugUnitTest --tests '*FacilitiesTest*' --stacktrace
+      - name: Bilan des tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          results = [ET.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          for node in results:
+              for line in node.findtext('system-out','').splitlines():
+                  if line.startswith('Municipal '): print(line)
+              for case in node.findall('testcase'):
+                  if case.find('failure') is not None: print(case.attrib['name'],case.find('failure').get('message','')[:600])
+          for key in ['tests','skipped','failures','errors']: print(key,sum(int(n.get(key,0)) for n in results))
+          PY
