@@ -68,6 +68,31 @@ class RecreationUiTest {
         rule.onNodeWithText("16 h 30 à 22 h").assertDoesNotExist()
     }
 
+    @Test fun parkNameOpensDetailsButStarAndSpecificSurfacesKeepTheirOwnActions() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        rule.setContent {
+            var favorites by remember { mutableStateOf(emptySet<String>()) }
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
+            }
+        }
+        rule.onNodeWithTag("star_parc equestre").performTouchInput { click() }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+        rule.onNodeWithText("Parc équestre", useUnmergedTree = true).performTouchInput { click() }
+        rule.onNodeWithTag("park_favorite").assertContentDescriptionEquals("Retirer des favoris")
+        rule.onNodeWithText("12, rue Exemple").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Fermer la fiche").performClick()
+        rule.onNodeWithText("Avec bandes").performTouchInput { click() }
+        rule.onNodeWithTag("park_details").assertIsDisplayed()
+        rule.onNodeWithText("12, rue Exemple").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Fermer la fiche").performClick()
+        rule.onNodeWithContentDescription("Rechercher").performClick()
+        rule.onNodeWithTag("facility_search").performTextInput("avec bandes")
+        rule.onNodeWithText("Parc équestre").assertHasClickAction().performClick()
+        rule.onNodeWithTag("park_details").assertIsDisplayed()
+        rule.onNodeWithText("12, rue Exemple").assertDoesNotExist()
+    }
+
     @Test fun searchAndChangeSportInLightMode() {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false, failed = true)
         var chosen = Sport.ICE
@@ -384,7 +409,7 @@ class RecreationUiTest {
                 }
             }
         }
-        rule.onNodeWithText(park.shortName).performClick()
+        rule.onNodeWithText(park.park, useUnmergedTree = true).performTouchInput { click() }
         val star = rule.onNodeWithTag("park_favorite")
         val close = rule.onNodeWithContentDescription("Fermer la fiche")
         val header = rule.onNodeWithTag("park_header").fetchSemanticsNode().boundsInRoot

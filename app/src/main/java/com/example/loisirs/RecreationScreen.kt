@@ -347,22 +347,26 @@ private fun FilterButton(active: Boolean, color: Color, title: String, star: Boo
 @Composable
 private fun ParkCard(group: List<Facility>, favorite: Boolean, toggle: () -> Unit, select: (Facility) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val first = group.first()
+    val park = first.park
     Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val park = group.first().park
+        // The card opens the first visible surface. The star and each row own their taps.
+        Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ouvrir la fiche de $park") {
+            select(first)
+        }.padding(vertical = 4.dp)) {
+            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(park, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = toggle, modifier = Modifier.testTag("star_" + group.first().parkKey)) {
+                IconButton(onClick = toggle, modifier = Modifier.testTag("star_" + first.parkKey)) {
                     Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         if (favorite) "Retirer $park des favoris" else "Ajouter $park aux favoris",
                         tint = if (favorite) favoriteColor() else colors.onSurfaceVariant)
                 }
             }
             group.forEach { item ->
-                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.55f))
+                HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant.copy(alpha = 0.55f))
                 Row(Modifier.fillMaxWidth().clickable { select(item) }.heightIn(min = 52.dp)
-                    .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(item.shortName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant)
