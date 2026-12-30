@@ -341,7 +341,7 @@ class RecreationUiTest {
         assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
         handle.performTouchInput {
             val start = Offset(width * 0.12f, center.y)
-            swipe(start, start + Offset(0f, height * 2), 350)
+            swipe(start, start + Offset(0f, height * 2f), 350)
         }
         rule.onNodeWithTag("park_details").assertDoesNotExist()
     }
