@@ -1,0 +1,4 @@
+• Liste et Carte accessibles directement en haut des installations.
+• Les groupes indiquent les ouvertures et les favoris restent visibles. Sans résultat, la carte reste affichée.
+• Contour de Blainville et bouton de localisation ponctuelle, sur demande.
+• En-tête fixe et fermeture des fiches de parc par glissement ou par le bouton Fermer.

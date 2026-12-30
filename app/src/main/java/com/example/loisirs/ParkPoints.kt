@@ -51,13 +51,17 @@ internal data class Camera(val center: World, val zoom: Double) {
         private val west = ParkPoint(45.74, -73.97).project()
         private val east = ParkPoint(45.60, -73.76).project()
 
-        fun fit(points: List<World>, width: Double, height: Double): Camera {
+        fun covers(world: World) = world.x in west.x..east.x && world.y in west.y..east.y
+
+        fun fit(points: List<World>, width: Double, height: Double, overview: Boolean = false): Camera {
             val left = points.minOf { it.x }
             val right = points.maxOf { it.x }
             val top = points.minOf { it.y }
             val bottom = points.maxOf { it.y }
-            val size = min((width - 96.0).coerceAtLeast(1.0) / (right - left),
-                (height - 118.0).coerceAtLeast(1.0) / (bottom - top))
+            val availableWidth = width - if (overview) 42.0 else 96.0
+            val availableHeight = height - if (overview) 56.0 else 118.0
+            val size = min(availableWidth.coerceAtLeast(1.0) / (right - left),
+                availableHeight.coerceAtLeast(1.0) / (bottom - top))
             return Camera(World((left + right) / 2, (top + bottom) / 2),
                 log2(size / 256).coerceIn(10.0, 15.0))
         }

@@ -158,4 +158,69 @@ class RecreationUiTest {
         assertNull(next.cache(Sport.BALL))
         assertEquals(store.favorites, next.favorites)
     }
+
+    @Test fun emptyResultsKeepTheMapAndFavoriteBadges() {
+        val report = FacilityParser.parse(Sport.ICE, sample)
+        val closed = report.copy(facilities = report.facilities.map { it.copy(condition = Condition.CLOSED) })
+        val board = Board(Snapshot(closed, 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, setOf("parc equestre"), {}, {}, whenOpen) {}
+            }
+        }
+        rule.onNodeWithText("Liste").assertIsSelected()
+        rule.onNodeWithText("Carte").performClick().assertIsSelected()
+        rule.onNodeWithContentDescription("Ma position").assertIsDisplayed()
+        rule.onNodeWithTag("municipal_outline").assertIsDisplayed()
+        rule.onNodeWithText("Favoris").performClick()
+        rule.onNodeWithTag("favorite_parc equestre", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Ouvert · 0/3").performClick()
+        rule.onNodeWithTag("map_empty").assertIsDisplayed()
+        rule.onNodeWithTag("park_map").assertIsDisplayed()
+        rule.onNodeWithTag("pin_parc equestre").assert(
+            hasContentDescription("Hors filtre", substring = true))
+        rule.onNodeWithText("Tout afficher").performClick()
+        rule.onNodeWithTag("map_empty").assertDoesNotExist()
+        rule.onNodeWithTag("park_map").assertIsDisplayed()
+        rule.onNodeWithTag("map_info").performClick()
+        rule.onNodeWithText("Lire la carte").assertIsDisplayed()
+        rule.onNodeWithText("Fermer").performClick()
+        rule.onNodeWithText("Liste").performClick().assertIsSelected()
+    }
+
+    @Test fun headerStaysFixedOnLongSheetAndSupportsDownwardDismissal() {
+        val hours = listOf(Hours("Horaire des Fêtes", (1..31).map { "$it décembre : 9 h à 22 h" }))
+        val rink = FacilityParser.parse(Sport.ICE, sample).facilities.first().copy(hours = hours)
+        val board = Board(Snapshot(Report(null, listOf(rink)), 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+            }
+        }
+        rule.onNodeWithText("Anneau de glace").performClick()
+        val header = rule.onNodeWithTag("park_header")
+        val top = header.fetchSemanticsNode().boundsInRoot.top
+        rule.onNodeWithTag("park_scroll").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        rule.onNodeWithContentDescription("Fermer la fiche").assertIsDisplayed()
+        rule.onNodeWithTag("park_details").performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(center.x, 24f), bottomCenter, 380)
+        }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+    }
+
+    @Test fun municipalOutlineIncludesAllParks() {
+        val app = ApplicationProvider.getApplicationContext<StationnementApplication>()
+        val ring = municipalOutline(app.resources)
+        assertTrue(ring.size > 100)
+        val edges = (ring + ring.first()).zipWithNext()
+        for (park in parkPoints.values) {
+            val p = park.project()
+            val crossings = edges.count { (a, b) ->
+                (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)
+            }
+            assertTrue(crossings % 2 == 1)
+        }
+    }
 }

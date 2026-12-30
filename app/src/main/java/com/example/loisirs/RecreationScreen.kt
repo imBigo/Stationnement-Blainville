@@ -128,6 +128,24 @@ internal fun RecreationScreen(
     val groups = remember(report, stars, openOnly, favoritesOnly, query) {
         report?.byPark(query, openOnly, favoritesOnly, stars).orEmpty()
     }
+    val empty = report != null && groups.isEmpty()
+    val emptyMessage = when {
+        query.isNotBlank() -> "Aucun résultat pour cette recherche."
+        favoritesOnly && stars.isEmpty() -> "Aucun parc en favori."
+        favoritesOnly && openOnly -> "Aucun favori ouvert en ce moment."
+        favoritesOnly -> "Aucun favori dans cette catégorie."
+        sport == Sport.ICE -> "Aucune patinoire ouverte en ce moment."
+        else -> "Aucun terrain ouvert en ce moment."
+    }
+    fun reset() {
+        tick()
+        query = ""
+        openOnly = false
+        favoritesOnly = false
+        searching = false
+        focus = null
+        focusRequest++
+    }
     val list = rememberLazyListState()
     LaunchedEffect(sport, query, openOnly, favoritesOnly) { list.scrollToItem(0) }
 
@@ -146,7 +164,11 @@ internal fun RecreationScreen(
                     },
                 )
             } else {
-                Text("Installations", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                DisplayMode(Modifier.weight(1f).padding(end = 8.dp), map) {
+                    tick()
+                    map = it
+                    focus = null
+                }
                 IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, "Rechercher") }
             }
             IconButton(onClick = manual, enabled = !board.loading) {
@@ -194,12 +216,6 @@ internal fun RecreationScreen(
             FilterButton(favoritesOnly, gold, "Favoris", true) {
                 tick(); favoritesOnly = !favoritesOnly; focus = null
             }
-            TextButton(onClick = { tick(); map = !map; focus = null },
-                contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Icon(if (map) Icons.AutoMirrored.Rounded.FormatListBulleted else Icons.Rounded.Map, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (map) "Liste" else "Carte")
-            }
         }
         val source: @Composable () -> Unit = {
             Column {
@@ -230,9 +246,23 @@ internal fun RecreationScreen(
                 }
             }
         }
-        if (map && groups.isNotEmpty()) {
-            source()
-            ParkMap(groups, stars, focus, focusRequest, fetchTile, tick, ::select)
+        if (map) {
+            if (empty && !board.failed) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_empty"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(emptyMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurface)
+                    TextButton(onClick = ::reset) { Text("Tout afficher") }
+                }
+            } else {
+                source()
+                if (empty) {
+                    TextButton(onClick = ::reset) { Text("$emptyMessage Tout afficher") }
+                }
+            }
+            val mapped = if (empty) report?.byPark("", false, false, stars).orEmpty() else groups
+            ParkMap(mapped, stars, focus, focusRequest, fetchTile, tick, ::select,
+                muted = empty, filtered = !empty && (openOnly || favoritesOnly || query.isNotBlank()))
         } else {
             PullToRefreshBox(
                 isRefreshing = board.loading && board.snapshot != null,
@@ -242,17 +272,12 @@ internal fun RecreationScreen(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item(key = "source") { source() }
-                    if (report != null && groups.isEmpty()) {
+                    if (empty) {
                         item {
-                            Text(when {
-                                query.isNotBlank() -> "Aucun résultat pour cette recherche."
-                                favoritesOnly && stars.isEmpty() -> "Touche l’étoile d’un parc pour l’ajouter à tes favoris."
-                                favoritesOnly -> "Aucun favori ne correspond aux filtres."
-                                else -> "Aucune installation ouverte en ce moment."
-                            })
-                            TextButton(onClick = {
-                                tick(); query = ""; openOnly = false; favoritesOnly = false; searching = false
-                            }) { Text("Tout afficher") }
+                            Text(if (favoritesOnly && stars.isEmpty() && query.isBlank())
+                                "Touche l’étoile d’un parc pour l’ajouter à tes favoris."
+                            else emptyMessage)
+                            TextButton(onClick = ::reset) { Text("Tout afficher") }
                         }
                     }
                     items(groups, key = { "park_" + it.first().parkKey }) { group ->
@@ -269,6 +294,34 @@ internal fun RecreationScreen(
             now.toLocalDate(), item.parkKey in stars, tick, { star(item.parkKey) },
             showMap = { focus = item.parkKey; focusRequest++; map = true; details = null },
             dismiss = { details = null })
+    }
+}
+
+@Composable
+private fun DisplayMode(modifier: Modifier, map: Boolean, switch: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, shape = RoundedCornerShape(28.dp),
+        color = colors.surfaceContainer, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Row(Modifier.selectableGroup().padding(4.dp)) {
+            for (isMap in listOf(false, true)) {
+                val selected = map == isMap
+                Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp),
+                    color = if (selected) colors.primary else Color.Transparent,
+                    contentColor = if (selected) colors.onPrimary else colors.onSurface) {
+                    Row(Modifier.selectable(selected, role = Role.Tab) {
+                        if (!selected) switch(isMap)
+                    }.heightIn(min = 40.dp).padding(horizontal = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center) {
+                        Icon(if (isMap) Icons.Rounded.Map else Icons.AutoMirrored.Rounded.FormatListBulleted,
+                            null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(if (isMap) "Carte" else "Liste", style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+        }
     }
 }
 

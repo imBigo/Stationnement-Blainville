@@ -43,4 +43,26 @@ class ParkMapTest {
         assertEquals(listOf(surface), Report(null, group).byPark("", true, false, emptySet()).single())
         assertNull(surface.copy(mapUrl = "https://blainville.ca/carte-interactive/unknown").point)
     }
+
+    @Test fun groupBadgesDistinguishClosuresMixedParksAndUnknowns() {
+        fun park(status: Condition) = Pin(listOf(pins.first().item.copy(condition = status)), pins.first().world)
+        val closed = park(Condition.CLOSED)
+        val off = park(Condition.OUTSIDE)
+        val unknown = park(Condition.UNKNOWN)
+        assertEquals(Condition.CLOSED, groupStatus(listOf(closed, closed)).state)
+        assertEquals(Condition.OUTSIDE, groupStatus(listOf(off, off)).state)
+        assertEquals(Condition.UNKNOWN, groupStatus(listOf(unknown, closed)).state)
+        assertEquals("1/3", groupStatus(listOf(closed, pins.first(), off)).label)
+        assertEquals("2", groupStatus(listOf(closed, closed)).label)
+    }
+
+    @Test fun locationKeepsBlainvilleCoverageAndAdaptsToAccuracy() {
+        val park = parkPoints.getValue("chante-bois")
+        val precise = MapFix(park, 12f)
+        val coarse = MapFix(park, 1800f)
+        assertTrue(Camera.covers(precise.center))
+        assertFalse(Camera.covers(ParkPoint(45.12, -75.0).project()))
+        assertTrue(precise.camera().zoom > coarse.camera().zoom)
+        assertEquals(park.project(), coarse.camera().center)
+    }
 }

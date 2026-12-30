@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -21,14 +20,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.openExternalUrl
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
@@ -48,7 +43,7 @@ internal fun clusters(pins: List<Pin>, camera: Camera): List<List<Pin>> {
         val p = groups[i].midpoint()
         val near = (i + 1 until groups.size).firstOrNull { j ->
             val q = groups[j].midpoint()
-            hypot(p.x - q.x, p.y - q.y) * camera.worldSize < 46
+            hypot(p.x - q.x, p.y - q.y) * camera.worldSize < 53
         }
         if (near == null) i++ else {
             groups[i].addAll(groups.removeAt(near))
@@ -62,28 +57,38 @@ internal fun clusters(pins: List<Pin>, camera: Camera): List<List<Pin>> {
 internal fun ParkMap(
     groups: List<List<Facility>>, stars: Set<String>, focus: String?, focusRequest: Int,
     fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit,
-    open: (Facility) -> Unit,
+    open: (Facility) -> Unit, muted: Boolean, filtered: Boolean,
 ) {
     val pins = groups.mapNotNull { group ->
         group.firstNotNullOfOrNull { it.point }?.let { Pin(group, it.project()) }
     }
-    if (pins.size < groups.size) {
+    if (!muted && pins.size < groups.size) {
         Text("Certains parcs sont disponibles seulement dans la liste.",
             style = MaterialTheme.typography.bodySmall)
     }
-    if (pins.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current.density.toDouble()
-    val context = LocalContext.current
+    val resources = LocalContext.current.resources
+    val outline = remember(resources) { municipalOutline(resources) }
+    var info by remember { mutableStateOf(false) }
+    if (info) MapInfo { info = false }
+    var fix by remember { mutableStateOf<MapFix?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = 6.dp)
         .clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer).testTag("park_map")) {
         val width = constraints.maxWidth / density
         val height = (constraints.maxHeight / density - 48).coerceAtLeast(1.0)
         val positions = pins.map { it.world }.sortedBy { it.x }
-        val initial = Camera.fit(positions, width, height)
-        var camera by remember(positions, width, height, focus, focusRequest) {
+        val initial = Camera.fit(outline, width, height, overview = true)
+        // Empty filters retain the camera and context markers. Non-empty results can be framed.
+        var camera by remember(width, height) { mutableStateOf(initial) }
+        LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height) {
             val target = pins.firstOrNull { it.item.parkKey == focus }
-            mutableStateOf(if (target == null) initial else Camera(target.world, 15.0))
+            camera = when {
+                target != null -> Camera(target.world, 15.0)
+                muted -> camera
+                filtered && positions.isNotEmpty() -> Camera.fit(positions, width, height)
+                else -> initial
+            }
         }
         val current = camera
         val layers = clusters(pins, current)
@@ -97,53 +102,25 @@ internal fun ParkMap(
                     }
                 }) {
                 BaseMap(current, width, height, fetchTile, tick)
+                MapOverlay(current, outline, fix)
                 for (cluster in layers) {
                     val point = cluster.midpoint()
                     val x = width / 2 + (point.x - current.center.x) * current.worldSize
                     val y = height / 2 + (point.y - current.center.y) * current.worldSize
-                    if (x !in -23.0..width + 23 || y !in -23.0..height + 23) continue
-                    val pin = cluster.first()
-                    val multiple = cluster.size > 1
-                    val key = pin.item.parkKey
-                    val description = if (multiple) "Agrandir pour voir " + cluster.size + " parcs, " +
-                        cluster.count { it.state == Condition.OPEN } + " avec une surface ouverte"
-                        else pin.item.park + " · " + pin.surfaces.joinToString { it.shortName + " " + it.condition.label }
-                    val color = if (multiple) {
-                        if (cluster.any { it.state == Condition.OPEN }) Color(0xFF116B3B) else Color(0xFF2254A2)
-                    } else when (pin.state) {
-                        Condition.OPEN -> Color(0xFF116B3B)
-                        Condition.CLOSED, Condition.TEMPORARY -> Color(0xFFAA3237)
-                        Condition.OUTSIDE -> Color(0xFF874C0B)
-                        Condition.UNKNOWN -> Color(0xFF495469)
-                    }
-                    Box(Modifier.offset { IntOffset(((x - 23) * density).roundToInt(),
-                        ((y - 23) * density).roundToInt()) }
-                        .size(46.dp).semantics { contentDescription = description }
-                        .testTag(if (multiple) "cluster_$key" else "pin_$key")
-                        .clip(CircleShape).clickable {
-                            if (multiple) {
-                                tick()
-                                camera = Camera(point, min(17.0, current.zoom + 1.5))
-                            } else open(pin.item)
-                        }, contentAlignment = Alignment.Center) {
-                        Surface(shape = CircleShape, color = Color.White, shadowElevation = 4.dp) {
-                            Box(Modifier.padding(2.dp).size(30.dp).background(color, CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                if (multiple) Text(cluster.size.toString(), color = Color.White,
-                                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                else Icon(statusIcon(pin.state), null, Modifier.size(19.dp), tint = Color.White)
-                            }
-                        }
-                        if (!multiple && key in stars) {
-                            Icon(Icons.Rounded.Star, null, Modifier.align(Alignment.TopEnd)
-                                .background(Color(0xFF322608), CircleShape).size(17.dp), tint = Color(0xFFFFD559))
-                        }
+                    if (x !in -26.0..width + 26 || y !in -26.0..height + 26) continue
+                    ParkMarker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
+                        ((y - 26) * density).roundToInt()) }, cluster, stars, muted) {
+                        if (cluster.size > 1) {
+                            tick()
+                            camera = Camera(point, min(17.0, current.zoom + 1.5))
+                        } else open(cluster.first().item)
                     }
                 }
+                fix?.let { PositionDot(current, it) }
                 val center = pins.singleOrNull {
                     it.world == camera.center && camera.zoom >= 14
                 }
-                if (center != null) {
+                if (center != null && !muted) {
                     Surface(onClick = { open(center.item) }, modifier = Modifier.align(Alignment.TopCenter)
                         .padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp) {
                         Text(center.item.park, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -152,12 +129,17 @@ internal fun ParkMap(
                 }
             }
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).fillMaxHeight().clickable {
-                    openExternalUrl(context, "https://www.openstreetmap.org/copyright")
-                }.padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
-                    Text("© contributeurs OpenStreetMap", color = colors.primary, textDecoration = TextDecoration.Underline,
-                        style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.weight(1f).fillMaxHeight().clickable { tick(); info = true }
+                    .padding(start = 9.dp).testTag("map_info"), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Info, "Légende et sources", Modifier.size(16.dp), tint = colors.primary)
+                    Spacer(Modifier.width(4.dp))
+                    Text("© OpenStreetMap", color = colors.primary, textDecoration = TextDecoration.Underline,
+                        style = MaterialTheme.typography.labelSmall)
                 }
+                LocateButton(fix, onFix = {
+                    fix = it
+                    if (it != null) camera = it.camera()
+                }, tick = tick)
                 IconButton(onClick = { tick(); camera = initial }, enabled = current != initial) {
                     Icon(Icons.Rounded.CenterFocusStrong, "Voir tous les parcs")
                 }
