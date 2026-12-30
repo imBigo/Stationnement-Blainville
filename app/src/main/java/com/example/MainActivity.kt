@@ -39,9 +39,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.IceSkating
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.IceSkating
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -84,6 +86,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.domain.AppThemeMode
+import com.example.loisirs.RecreationRoute
 import com.example.ui.components.openAndroidNotificationSettings
 import com.example.ui.components.rememberAnimationsEnabled
 import com.example.ui.screens.AboutScreen
@@ -101,12 +104,13 @@ import com.example.ui.viewmodel.SettingsViewModel
 
 const val ROUTE_HOME = "home"
 const val ROUTE_HISTORY = "history"
+const val ROUTE_LOISIRS = "loisirs"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SETTINGS_IPHONE = "settings_iphone"
 const val ROUTE_SETTINGS_DIAGNOSTICS = "settings_diagnostics"
 const val ROUTE_SETTINGS_ABOUT = "settings_about"
 
-private val TOP_LEVEL_ROUTES = setOf(ROUTE_HOME, ROUTE_HISTORY, ROUTE_SETTINGS)
+private val TOP_LEVEL_ROUTES = setOf(ROUTE_HOME, ROUTE_HISTORY, ROUTE_LOISIRS, ROUTE_SETTINGS)
 private val SETTINGS_SUB_ROUTES = setOf(
     ROUTE_SETTINGS_IPHONE,
     ROUTE_SETTINGS_DIAGNOSTICS,
@@ -137,8 +141,15 @@ private val APP_DESTINATIONS = listOf(
         testTag = "nav_history",
     ),
     NavDestination(
+        route = ROUTE_LOISIRS,
+        label = "Loisirs",
+        selectedIcon = Icons.Filled.IceSkating,
+        unselectedIcon = Icons.Outlined.IceSkating,
+        testTag = "nav_loisirs",
+    ),
+    NavDestination(
         route = ROUTE_SETTINGS,
-        label = "Paramètres",
+        label = "Réglages",
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
         testTag = "nav_settings",
@@ -414,6 +425,10 @@ fun StationnementBlainvilleApp(
                             onClearStatusFilters = historyViewModel::clearStatusFilters,
                             onRefresh = historyViewModel::refreshHistory,
                         )
+                    }
+
+                    composable(ROUTE_LOISIRS) {
+                        RecreationRoute(container.okHttpClient)
                     }
 
                     composable(ROUTE_SETTINGS) {

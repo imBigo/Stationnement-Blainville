@@ -1,6 +1,6 @@
 # Stationnement Blainville
 
-Application Android native, légère et autonome (sans compte, sans serveur tiers, sans publicité) permettant aux résidents de **Blainville (Québec)** de consulter en un coup d'œil les autorisations et interdictions de **stationnement hivernal de nuit** (du **15 novembre au 21 mars**, de **minuit à 7 h**).
+Application Android gratuite, sans compte et sans publicité. Consultez les règles de stationnement hivernal de nuit à Blainville, du **15 novembre au 21 mars** de **minuit à 7 h**, et retrouvez les patinoires et les terrains de baseball dans l’onglet **Loisirs**.
 
 > **Avis important :** Cette application est un projet indépendant et **non officiel**, sans affiliation avec la Ville de Blainville. Les renseignements publiés sur le [site officiel de la Ville de Blainville](https://blainville.ca/services/environnement-et-voirie/stationnement-nuit) ainsi que la signalisation sur rue ont toujours préséance.
 
@@ -19,6 +19,23 @@ Application Android native, légère et autonome (sans compte, sans serveur tier
 
 ---
 
+## Loisirs
+
+- Passez de la liste à la carte pour consulter l’état des [patinoires](https://blainville.ca/activites/installations-recreatives/etat-des-patinoires) et des [terrains de baseball](https://blainville.ca/activites/installations-recreatives/etat-des-terrains-de-baseball). Touchez un parc pour comparer ses surfaces. La fiche met en évidence le jour en cours et les horaires spéciaux publiés par la Ville.
+- L’étoile ajoute un parc à vos favoris. Vous pouvez combiner **Ouvert** et **Favoris**, puis chercher un parc, une rue ou une activité. La **Légende** explique les symboles et les groupes. Les marqueurs sont grisés si aucun parc ne correspond aux filtres.
+- **Fermé** reprend une fermeture municipale. **Hors horaire** indique qu’une installation annoncée ouverte se trouve en dehors des heures publiées. **À vérifier** indique un état incertain. Confirmez les conditions dans la fiche officielle avant de vous déplacer.
+- La date **Ville** vient du bulletin municipal. **Consulté** indique la dernière récupération sur ce téléphone. Tirez la liste vers le bas pour l’actualiser. Si le réseau est indisponible, la dernière copie valide peut rester en mémoire. Les loisirs ne déclenchent aucune alerte.
+
+### Carte et confidentialité
+
+**Ma position** est facultative. L’application demande une position approximative ou précise uniquement après un appui sur ce bouton. Le point disparaît après deux minutes ou en quittant la carte. L’application ne conserve aucun historique de position et ne suit pas vos déplacements en arrière-plan.
+
+La carte charge les images de la zone visible auprès de [© contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright). Ces requêtes indiquent la zone consultée au fournisseur. Les favoris sont propres à l’application installée. Si vous avez utilisé la version d’essai indépendante **Blainville Loisirs**, vos favoris d’essai ne sont pas transférés.
+
+Les repères proviennent des [points d’intérêt de la Ville](https://blainville.ca/api/v1/pois). Le contour de Blainville est indicatif. Adapté de Statistique Canada, [Fichier des limites des subdivisions de recensement](https://geo.statcan.gc.ca/geo_wa/rest/services/2025/lcsd000a25s_e/MapServer/0), 2025. Cela ne constitue pas une approbation de ce produit par Statistique Canada.
+
+---
+
 ## Installation sur Android (sans ordinateur)
 
 1. Ouvrez la page des [**dernières versions (Releases)**](https://github.com/imBigo/Stationnement-Blainville/releases/latest) sur votre téléphone Android.
@@ -32,9 +49,9 @@ Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clé
 
 ### Mettre à jour l'application
 
-- L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Paramètres → À propos**).
+- L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Réglages → À propos**).
 - Depuis la version **2.1.1**, ouvrez une dernière fois l’APK de la version 2.2 ou d’une version ultérieure. Choisissez **Mettre à jour** sans désinstaller l’application.
-- Dès la **2.2**, touchez la notification ou ouvrez **Paramètres → À propos → Vérifier les mises à jour**. Choisissez **Mettre à jour** pour lancer le téléchargement. Les vérifications automatiques ne téléchargent jamais l’APK.
+- Dès la **2.2**, touchez la notification ou ouvrez **Réglages → À propos → Vérifier les mises à jour**. Choisissez **Mettre à jour** pour lancer le téléchargement. Les vérifications automatiques ne téléchargent jamais l’APK.
 - Sur Android 8 ou plus récent, si Android le demande, autorisez l’installation depuis **Stationnement Blainville** et revenez dans l’application. Confirmez la mise à jour dans la fenêtre Android.
 - Le téléchargement est écrit directement dans la session d’installation Android. Il faut de l’espace temporaire, mais aucune copie supplémentaire n’est créée dans **Téléchargements**. La taille et l’empreinte SHA-256 de l’APK sont comparées aux données de GitHub avant de demander l’installation.
 - Si l’installation intégrée est indisponible, ouvrez **Voir les nouveautés → Voir sur GitHub** pour effectuer une installation manuelle.
@@ -45,9 +62,9 @@ Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clé
 ## Configuration recommandée après l'installation
 
 1. **Notifications Android :** Acceptez la permission de notifications Android pour recevoir l'alerte quotidienne dès 17 h 05.
-2. **Batterie (Pixel / Android) :** Dans **Paramètres → Paramètres Android → Batterie**, choisissez **Non restreinte** pour garantir la ponctualité des vérifications en arrière-plan.
+2. **Batterie (Pixel / Android) :** Dans **Réglages → Paramètres Android → Batterie**, choisissez **Non restreinte** pour limiter les retards de vérification en arrière-plan.
 3. **Widget d'écran d'accueil :** Maintenez votre doigt sur l'écran d'accueil → **Widgets → Stationnement Blainville** (**2×2** ou **4×2**).
-4. **Notifications iPhone avec Bark (facultatif) :** Ouvrez **Paramètres → Notifications à distance → Configurer un iPhone**, installez l'application gratuite **Bark** sur l'iPhone, puis collez la clé ou l'URL `https://api.day.app/...` dans l'application.
+4. **Notifications iPhone avec Bark (facultatif) :** Ouvrez **Réglages → Notifications à distance → Configurer un iPhone**, installez l'application gratuite **Bark** sur l'iPhone, puis collez la clé ou l'URL `https://api.day.app/...` dans l'application.
 
 ---
 

@@ -50,7 +50,7 @@
     <string name="action_close">Fermer</string>
 
     <!-- Share -->
-    <string name="share_app_message">Voici Stationnement Blainville, une application gratuite pour recevoir les alertes de stationnement hivernal à Blainville.</string>
+    <string name="share_app_message">Avec Stationnement Blainville, reçois les alertes de stationnement hivernal et consulte la carte des patinoires et des terrains de baseball. Application Android indépendante et gratuite.</string>
 
     <!-- Disclaimer -->
     <string name="disclaimer_title">Application indépendante et non officielle</string>

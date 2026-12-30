@@ -1,0 +1,97 @@
+package com.example.loisirs
+
+import android.content.Context
+import android.util.AtomicFile
+import com.example.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+internal data class Snapshot(val report: Report, val checkedAt: Long)
+
+internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
+    private val dir = context.cacheDir
+    private val settings = context.getSharedPreferences("loisirs", Context.MODE_PRIVATE)
+    private val http = baseClient.newBuilder().followSslRedirects(false)
+        .callTimeout(15, TimeUnit.SECONDS).build()
+
+    var favorites: Set<String>
+        get() = settings.getStringSet("favoris", emptySet()).orEmpty().toSet()
+        set(value) { settings.edit().putStringSet("favoris", value).apply() }
+
+    private fun file(sport: Sport) = AtomicFile(File(dir, sport.slug + ".html"))
+
+    suspend fun cache(sport: Sport): Snapshot? = withContext(Dispatchers.IO) {
+        try {
+            val saved = file(sport)
+            val html = saved.openRead().bufferedReader().use { it.readText() }
+            Snapshot(FacilityParser.parse(sport, html), saved.baseFile.lastModified())
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    suspend fun refresh(sport: Sport): Snapshot {
+        val request = Request.Builder().url(sport.url)
+            .header("Accept-Language", "fr-CA,fr;q=0.9")
+            .header("Cache-Control", "no-cache")
+            .header("User-Agent", "StationnementBlainvilleAndroid/${BuildConfig.VERSION_NAME} (+https://github.com/imBigo/Stationnement-Blainville)")
+            .build()
+        val html = download(request)
+        return withContext(Dispatchers.IO) {
+            val report = FacilityParser.parse(sport, html)
+            val snapshot = Snapshot(report, System.currentTimeMillis())
+            // A failed fetch, an error page or a full disk must not erase the previous result.
+            val saved = file(sport)
+            try {
+                val output = saved.startWrite()
+                try {
+                    output.write(html.toByteArray())
+                    saved.finishWrite(output)
+                } catch (e: IOException) {
+                    saved.failWrite(output)
+                }
+            } catch (_: IOException) {
+                // The fresh report is still usable without disk space.
+            }
+            snapshot
+        }
+    }
+
+    private suspend fun download(request: Request): String = suspendCancellableCoroutine { result ->
+        val call = http.newCall(request)
+        result.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                result.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    val html = response.use {
+                        val body = it.body ?: throw IOException("Page vide")
+                        if (!it.isSuccessful || it.request.url.host != "blainville.ca" ||
+                            !it.request.url.isHttps || !it.request.url.encodedPath.endsWith(request.url.encodedPath)
+                        ) throw IOException("Page municipale indisponible")
+                        val source = body.source()
+                        if (source.request(2_000_001L)) throw IOException("Page trop volumineuse")
+                        body.string()
+                    }
+                    result.resume(html)
+                } catch (e: IOException) {
+                    result.resumeWithException(e)
+                }
+            }
+        })
+    }
+}

@@ -168,7 +168,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Alertes et suivi autonome du stationnement hivernal de nuit à Blainville (15\u00A0novembre au 21\u00A0mars).",
+                            text = "Alertes de stationnement de nuit du 15\u00A0novembre au 21\u00A0mars, carte et horaires des patinoires et des terrains de baseball de Blainville.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
