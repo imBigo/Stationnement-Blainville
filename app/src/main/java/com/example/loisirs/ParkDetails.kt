@@ -1,6 +1,10 @@
 package com.example.loisirs
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -14,14 +18,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.openExternalUrl
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,10 +46,68 @@ internal fun ParkDetails(
     // Keep the drag anchor independent of the changing top inset. Only the body scrolls.
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.86f
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { 96.dp.toPx() }
+    var pull by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val displacement by animateFloatAsState(
+        targetValue = pull.coerceAtLeast(0f),
+        animationSpec = if (dragging) snap() else spring(dampingRatio = 1f, stiffness = 620f),
+        label = "park_sheet_pull",
+    )
+    val onThreshold by rememberUpdatedState(tick)
+    val onDismiss by rememberUpdatedState(dismiss)
     ModalBottomSheet(
         onDismissRequest = dismiss, sheetState = sheet,
+        modifier = Modifier.graphicsLayer { translationY = displacement },
+        sheetGesturesEnabled = false, dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
+        // A scroll or fling in the schedule must never drag the sheet. Only the grip
+        // accepts a pull. Decide on release by net distance, irrespective of speed.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(148.dp).height(48.dp).testTag("park_grip")
+                .pointerInput(threshold, closing) {
+                    if (closing) return@pointerInput
+                    var signaled = false
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            pull = 0f
+                            signaled = false
+                        },
+                        onVerticalDrag = { change, delta ->
+                            change.consume()
+                            pull += delta
+                            if (pull >= threshold && !signaled) {
+                                signaled = true
+                                onThreshold()
+                            }
+                        },
+                        onDragCancel = { dragging = false; pull = 0f },
+                        onDragEnd = {
+                            dragging = false
+                            if (pull < threshold) {
+                                pull = 0f
+                            } else {
+                                closing = true
+                                scope.launch {
+                                    sheet.hide()
+                                    if (!sheet.isVisible) onDismiss()
+                                }
+                            }
+                        },
+                    )
+                }, contentAlignment = Alignment.Center) {
+                val ready = pull >= threshold
+                Surface(
+                    modifier = Modifier.width(if (ready) 60.dp else 44.dp).height(5.dp),
+                    color = if (ready) colors.primary else colors.onSurfaceVariant,
+                    shape = RoundedCornerShape(4.dp),
+                ) {}
+            }
+        }
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).navigationBarsPadding()
             .testTag("park_details")) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 6.dp)

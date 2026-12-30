@@ -1,6 +1,7 @@
 package com.example.loisirs
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -188,7 +189,7 @@ class RecreationUiTest {
         rule.onNodeWithText("Liste").performClick().assertIsSelected()
     }
 
-    @Test fun headerStaysFixedOnLongSheetAndSupportsDownwardDismissal() {
+    @Test fun longRinkSheetOnlyClosesFromTheGrip() {
         val hours = listOf(Hours("Horaire des Fêtes", (1..31).map { "$it décembre : 9 h à 22 h" }))
         val rink = FacilityParser.parse(Sport.ICE, sample).facilities.first().copy(hours = hours)
         val board = Board(Snapshot(Report(null, listOf(rink)), 1L), loading = false)
@@ -204,9 +205,46 @@ class RecreationUiTest {
         rule.waitForIdle()
         assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
         rule.onNodeWithContentDescription("Fermer la fiche").assertIsDisplayed()
+        // Return to the top, then pull again past the start of the schedule.
+        repeat(2) { rule.onNodeWithTag("park_scroll").performTouchInput { swipeDown(durationMillis = 150) } }
         rule.onNodeWithTag("park_details").performTouchInput {
-            swipe(androidx.compose.ui.geometry.Offset(center.x, 24f), bottomCenter, 380)
+            swipe(Offset(center.x, 24f), bottomCenter, 380)
         }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        val handle = rule.onNodeWithTag("park_grip")
+        handle.performTouchInput { click() }
+        handle.performTouchInput { swipe(center, center + Offset(0f, height.toFloat()), 55) }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        handle.performTouchInput {
+            // Cross the threshold, then change direction before releasing.
+            down(center)
+            repeat(6) { moveBy(Offset(0f, height * 0.5f)) }
+            repeat(5) { moveBy(Offset(0f, -height * 0.5f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        handle.performTouchInput { swipe(center, center + Offset(0f, height * 3f), 400) }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+    }
+
+    @Test fun baseballSheetIgnoresFlicksAndSupportsExplicitClose() {
+        val park = Facility("Parc Blainville", "Terrain naturel", Condition.CLOSED, "",
+            "425, 22e Avenue Est", Sport.BALL.url, null, emptyList())
+        val board = Board(Snapshot(Report(null, listOf(park)), 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
+                RecreationScreen(Sport.BALL, board, emptySet(), {}, {}, whenOpen) {}
+            }
+        }
+        rule.onNodeWithText(park.shortName).performClick()
+        rule.onNodeWithTag("park_scroll").performTouchInput { swipeDown(durationMillis = 100) }
+        rule.onNodeWithTag("park_grip").performTouchInput {
+            swipe(center, center + Offset(0f, height * 1.25f), 60)
+        }
+        rule.onNodeWithContentDescription("Fermer la fiche").performClick()
         rule.onNodeWithTag("park_details").assertDoesNotExist()
     }
 

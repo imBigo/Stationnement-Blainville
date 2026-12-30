@@ -1,0 +1,2 @@
+• Le défilement des horaires ne ferme plus les fiches de patinoire et de baseball.
+• Tire la poignée vers le bas jusqu’à la vibration, puis relâche pour fermer. Remonte avant de relâcher pour annuler.
