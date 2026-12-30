@@ -64,12 +64,17 @@ class RecreationUiTest {
         rule.mainClock.autoAdvance = false
         try {
             moving.performClick()
-            rule.mainClock.advanceTimeBy(112)
-            val during = moving.fetchSemanticsNode().boundsInRoot.top
-            assertTrue("Expected movement from $start to $destination, got $during",
-                during < start && during > destination)
-            rule.mainClock.advanceTimeBy(420)
-            assertEquals(destination, moving.fetchSemanticsNode().boundsInRoot.top, 1f)
+            // A lazy item starts moving after layout. Let Android place the rows
+            // between frames rather than advancing the clock in one batch.
+            val positions = List(24) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                moving.fetchSemanticsNode().boundsInRoot.top
+            }
+            val between = positions.filter { it > destination && it < start }
+            assertTrue("Expected smooth movement from $start to $destination, got $positions",
+                between.distinct().size >= 3 && positions.zipWithNext().all { (a, b) -> b <= a + 1f })
+            assertEquals(destination, positions.last(), 1f)
             moving.assertContentDescriptionEquals("Retirer Parc Est des favoris")
         } finally {
             rule.mainClock.autoAdvance = true
