@@ -2,7 +2,9 @@ package com.example.loisirs
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -99,10 +101,16 @@ class RecreationUiTest {
         rule.onNodeWithText("Anneau de glace").assertExists()
     }
 
+    private fun testTile() = java.util.Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    ).let { BitmapFactory.decodeByteArray(it, 0, it.size)!!.asImageBitmap() }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun fastPinchOverMarkerWinsAndRevisitingZoomReusesTiles() {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         val fetched = mutableListOf<Tile>()
-        val image = ImageBitmap(8, 8)
+        val image = testTile()
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
                 RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen,
@@ -151,8 +159,10 @@ class RecreationUiTest {
         rule.onNodeWithTag("park_details").assertIsDisplayed()
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35])
     @Test fun decodedTileBufferEvictsTheLeastRecentlyViewedTile() {
-        val image = ImageBitmap(8, 8)
+        val image = testTile()
         val buffer = TileBuffer(capacity = 2)
         val (one, two, three) = (1..3).map { Tile(12, it, 1412) }
         buffer.put(one, image, listOf(one))
