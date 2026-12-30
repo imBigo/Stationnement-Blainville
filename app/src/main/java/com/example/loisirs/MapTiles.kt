@@ -93,7 +93,7 @@ internal object MapTiles {
     suspend fun fetch(context: Context, tile: Tile): ImageBitmap? = permits.withPermit {
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(tile.url)
-                .header("User-Agent", "BlainvilleLoisirs/2.3.4 (+https://github.com/imBigo/Stationnement-Blainville)")
+                .header("User-Agent", "BlainvilleLoisirs/2.3.5 (+https://github.com/imBigo/Stationnement-Blainville)")
                 .build()
             try {
                 client(context).newCall(request).execute().use { response ->

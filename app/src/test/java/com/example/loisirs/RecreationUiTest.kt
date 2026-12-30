@@ -46,6 +46,61 @@ class RecreationUiTest {
           <h5>Patinoire sans bandes</h5><h4>Parc Est</h4><p class="etat">Fermé</p></div></li>
         </ul>"""
 
+    @Test fun newFavoriteMovesThroughAnIntermediatePositionThenSettles() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        rule.setContent {
+            var favorites by remember { mutableStateOf(emptySet<String>()) }
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) {
+                    favorites = if (it in favorites) favorites - it else favorites + it
+                }
+            }
+        }
+        val first = rule.onNodeWithTag("star_parc equestre")
+        val moving = rule.onNodeWithTag("star_parc est")
+        val destination = first.fetchSemanticsNode().boundsInRoot.top
+        val start = moving.fetchSemanticsNode().boundsInRoot.top
+        assertTrue(start > destination)
+        rule.mainClock.autoAdvance = false
+        try {
+            moving.performClick()
+            rule.mainClock.advanceTimeBy(112)
+            val during = moving.fetchSemanticsNode().boundsInRoot.top
+            assertTrue("Expected movement from $start to $destination, got $during",
+                during < start && during > destination)
+            rule.mainClock.advanceTimeBy(420)
+            assertEquals(destination, moving.fetchSemanticsNode().boundsInRoot.top, 1f)
+            moving.assertContentDescriptionEquals("Retirer Parc Est des favoris")
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        moving.performClick()
+        assertEquals(start, moving.fetchSemanticsNode().boundsInRoot.top, 1f)
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+    }
+
+    @Test fun starringFirstVisibleParkDoesNotJumpToTheBeginningOfALongList() {
+        val parks = (1..15).map { Facility("Parc $it", "Terrain naturel", Condition.OPEN, "",
+            "", Sport.BALL.url, null, emptyList()) }
+        val board = Board(Snapshot(Report(null, parks), 1L), loading = false)
+        rule.setContent {
+            var favorites by remember { mutableStateOf(emptySet<String>()) }
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
+                RecreationScreen(Sport.BALL, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
+            }
+        }
+        // Index zero is the municipal source. At index seven, park 7 anchors the list.
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        val neighbor = rule.onNodeWithTag("star_parc 8")
+        val before = neighbor.fetchSemanticsNode().boundsInRoot.top
+        rule.onNodeWithTag("star_parc 7").performClick()
+        neighbor.assertIsDisplayed()
+        assertEquals(before, neighbor.fetchSemanticsNode().boundsInRoot.top, 1f)
+        rule.onNodeWithText("Favoris").performClick()
+        rule.onNodeWithTag("star_parc 7").assertIsDisplayed()
+        neighbor.assertDoesNotExist()
+    }
+
     @Test fun findStarFilterAndExpand() {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         rule.setContent {

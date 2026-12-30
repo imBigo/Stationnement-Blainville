@@ -1,0 +1,2 @@
+• Quand tu ajoutes un parc à tes favoris, sa fiche glisse vers le haut avec une légère teinte dorée.
+• Si le parc remonte hors de l’écran, le bouton Favoris s’éclaire brièvement et tu gardes ta place dans la liste.

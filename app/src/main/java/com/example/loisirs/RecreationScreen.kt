@@ -1,6 +1,9 @@
 package com.example.loisirs
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -31,10 +35,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.domain.BlainvilleTimeRules
 import com.example.ui.components.openExternalUrl
+import com.example.ui.components.rememberAnimationsEnabled
 import com.example.ui.theme.*
 import java.time.Instant
 import java.time.LocalDateTime
@@ -43,6 +49,8 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
+
+private const val ParkMoveMillis = 260
 
 private val localTime = DateTimeFormatter.ofPattern("d MMM à HH 'h' mm", Locale.CANADA_FRENCH)
     .withZone(BlainvilleTimeRules.BLAINVILLE_ZONE)
@@ -148,6 +156,23 @@ internal fun RecreationScreen(
     }
     val list = rememberLazyListState()
     LaunchedEffect(sport, query, openOnly, favoritesOnly) { list.scrollToItem(0) }
+    val animate = rememberAnimationsEnabled()
+    var addedPark by remember(sport, query, openOnly, favoritesOnly, map) { mutableStateOf<String?>(null) }
+    val glow = remember { Animatable(0f) }
+    LaunchedEffect(addedPark) {
+        if (addedPark == null) return@LaunchedEffect
+        glow.snapTo(1f)
+        glow.animateTo(0f, tween(durationMillis = 320, delayMillis = 100))
+        addedPark = null
+    }
+    fun toggleInList(key: String) {
+        // If the first visible park moves, don't let the list follow its key and jump.
+        if (list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == "park_$key") {
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+        addedPark = key.takeIf { animate && it !in stars }
+        star(key)
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +237,13 @@ internal fun RecreationScreen(
             FilterButton(openOnly, green,
                 report?.let { "Ouvert · " + it.openCount + "/" + it.facilities.size } ?: "Ouvert",
                 false) { tick(); openOnly = !openOnly; focus = null }
-            FilterButton(favoritesOnly, gold, "Favoris", true) {
+            // The source row occupies index 0. If the destination is above the
+            // viewport, briefly emphasize the shortcut instead of scrolling there.
+            val above = addedPark?.let { key ->
+                val index = groups.indexOfFirst { it.first().parkKey == key }
+                index >= 0 && index + 1 < list.firstVisibleItemIndex
+            } == true
+            FilterButton(favoritesOnly, gold, "Favoris", true, if (above) glow.value else 0f) {
                 tick(); favoritesOnly = !favoritesOnly; focus = null
             }
             if (map) {
@@ -291,7 +322,15 @@ internal fun RecreationScreen(
                     }
                     items(groups, key = { "park_" + it.first().parkKey }) { group ->
                         val key = group.first().parkKey
-                        ParkCard(group, key in stars, { star(key) }, ::select)
+                        val lifted = addedPark == key
+                        val motion = if (animate) Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = tween(ParkMoveMillis, easing = FastOutSlowInEasing),
+                            fadeOutSpec = null,
+                        ) else Modifier
+                        ParkCard(group, key in stars, { toggleInList(key) }, ::select,
+                            modifier = motion.zIndex(if (lifted) 1f else 0f),
+                            highlight = if (lifted) glow.value else 0f)
                     }
                 }
             }
@@ -339,12 +378,13 @@ internal fun favoriteColor() = if (MaterialTheme.colorScheme.background.luminanc
     Color(0xFFFFD65C) else Color(0xFF805A00)
 
 @Composable
-private fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean, click: () -> Unit) {
+private fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean,
+    highlight: Float = 0f, click: () -> Unit) {
     val ink = if (active) MaterialTheme.colorScheme.background else color
     FilterChip(selected = active, onClick = click, label = { Text(title) },
         shape = RoundedCornerShape(12.dp),
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = color.copy(alpha = 0.09f), selectedContainerColor = color,
+            containerColor = color.copy(alpha = 0.09f + 0.16f * highlight), selectedContainerColor = color,
             labelColor = color, selectedLabelColor = ink),
         border = BorderStroke(1.dp, color.copy(alpha = if (active) 1f else 0.44f)),
         leadingIcon = {
@@ -354,11 +394,13 @@ private fun FilterButton(active: Boolean, color: Color, title: String, star: Boo
 }
 
 @Composable
-private fun ParkCard(group: List<Facility>, favorite: Boolean, toggle: () -> Unit, select: (Facility) -> Unit) {
+private fun ParkCard(group: List<Facility>, favorite: Boolean, toggle: () -> Unit, select: (Facility) -> Unit,
+    modifier: Modifier, highlight: Float) {
     val colors = MaterialTheme.colorScheme
     val first = group.first()
     val park = first.park
-    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(22.dp)) {
+    Surface(modifier = modifier, color = lerp(colors.surfaceContainer, favoriteColor(), 0.09f * highlight),
+        shape = RoundedCornerShape(22.dp)) {
         // The card opens the first visible surface. The star and each row own their taps.
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ouvrir la fiche de $park") {
             select(first)
