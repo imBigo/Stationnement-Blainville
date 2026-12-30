@@ -19,7 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -51,6 +51,7 @@ private suspend fun PointerInputScope.detectParkPull(
 
     val threshold = (if (header) 72.dp else 112.dp).toPx()
     val slop = viewConfiguration.touchSlop
+    var delta = Offset.Zero
     var claimed = false
     var ready = false
     var released = false
@@ -58,7 +59,9 @@ private suspend fun PointerInputScope.detectParkPull(
         while (true) {
             val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
             if (change.id != down.id || change.isConsumed) break
-            val delta = change.position - down.position
+            // Both positions use the sheet's current coordinate space, even
+            // when the graphics layer moved between two pointer events.
+            delta += change.position - change.previousPosition
             if (!claimed) {
                 if (!change.pressed) break
                 if (delta.getDistance() <= slop) continue
@@ -100,7 +103,6 @@ internal fun ParkDetails(
     val scroll = rememberScrollState()
     var headerBottom by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
-    var signaled by remember { mutableStateOf(false) }
     var pull by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -111,41 +113,44 @@ internal fun ParkDetails(
     )
     val onThreshold by rememberUpdatedState(tick)
     val onDismiss by rememberUpdatedState(dismiss)
+    // Attach inside the modal, where y=0 is always the top of this park's sheet.
+    val dismissGesture = Modifier.pointerInput(scroll, closing) {
+        var signaled = false
+        if (closing) return@pointerInput
+        detectParkPull(scroll, { headerBottom },
+            onPull = { distance, armed ->
+                dragging = true
+                pull = distance
+                ready = armed
+                if (armed && !signaled) {
+                    signaled = true
+                    onThreshold()
+                }
+            },
+            onRelease = { close ->
+                dragging = false
+                ready = false
+                signaled = false
+                if (close) {
+                    closing = true
+                    scope.launch {
+                        sheet.hide()
+                        if (!sheet.isVisible) onDismiss()
+                    }
+                } else {
+                    pull = 0f
+                }
+            },
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = dismiss, sheetState = sheet,
-        // Keep the pointer coordinates outside the translating layer.
-        modifier = Modifier.pointerInput(scroll, closing) {
-            if (closing) return@pointerInput
-            detectParkPull(scroll, { headerBottom },
-                onPull = { distance, armed ->
-                    dragging = true
-                    pull = distance
-                    ready = armed
-                    if (armed && !signaled) {
-                        signaled = true
-                        onThreshold()
-                    }
-                },
-                onRelease = { close ->
-                    dragging = false
-                    ready = false
-                    signaled = false
-                    if (close) {
-                        closing = true
-                        scope.launch {
-                            sheet.hide()
-                            if (!sheet.isVisible) onDismiss()
-                        }
-                    } else {
-                        pull = 0f
-                    }
-                },
-            )
-        }.graphicsLayer { translationY = displacement },
+        modifier = Modifier.graphicsLayer { translationY = displacement },
         sheetGesturesEnabled = false, dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp).navigationBarsPadding()
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp)
+            .then(dismissGesture).navigationBarsPadding()
             .testTag("park_details")) {
             Column(Modifier.fillMaxWidth().onSizeChanged { headerBottom = it.height }) {
                 Box(Modifier.fillMaxWidth().height(48.dp).testTag("park_grip"),
