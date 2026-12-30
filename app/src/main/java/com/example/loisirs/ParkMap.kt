@@ -111,8 +111,8 @@ internal fun ParkMap(
     val density = LocalDensity.current.density.toDouble()
     val resources = LocalContext.current.resources
     val outline = remember(resources) { municipalOutline(resources) }
-    var info by remember { mutableStateOf(false) }
-    if (info) MapInfo { info = false }
+    var credits by remember { mutableStateOf(false) }
+    if (credits) MapCredits { credits = false }
     var fix by remember { mutableStateOf<MapFix?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = 6.dp)
         .clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer).testTag("park_map")) {
@@ -167,10 +167,9 @@ internal fun ParkMap(
                 }
             }
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).fillMaxHeight().clickable { tick(); info = true }
-                    .padding(start = 9.dp).testTag("map_info"), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Info, "Légende et sources", Modifier.size(16.dp), tint = colors.primary)
-                    Spacer(Modifier.width(4.dp))
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("map_credits")
+                    .clickable(onClickLabel = "Voir les crédits de la carte") { tick(); credits = true }
+                    .padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
                     Text("© OpenStreetMap", color = colors.primary, textDecoration = TextDecoration.Underline,
                         style = MaterialTheme.typography.labelSmall)
                 }

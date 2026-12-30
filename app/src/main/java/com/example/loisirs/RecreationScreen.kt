@@ -3,12 +3,10 @@ package com.example.loisirs
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,7 +93,7 @@ internal fun RecreationRoute(client: OkHttpClient) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun RecreationScreen(
     sport: Sport, board: Board, stars: Set<String>,
@@ -207,8 +205,7 @@ internal fun RecreationScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val dark = colors.background.luminance() < 0.5f
             val green = if (dark) AuthorizedDark.accent else AuthorizedLight.accent
             val gold = favoriteColor()
@@ -217,6 +214,18 @@ internal fun RecreationScreen(
                 false) { tick(); openOnly = !openOnly; focus = null }
             FilterButton(favoritesOnly, gold, "Favoris", true) {
                 tick(); favoritesOnly = !favoritesOnly; focus = null
+            }
+            if (map) {
+                var legend by remember { mutableStateOf(false) }
+                TextButton(
+                    onClick = { tick(); legend = true }, modifier = Modifier.testTag("map_legend"),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Légende")
+                }
+                if (legend) MapLegend { legend = false }
             }
         }
         val source: @Composable () -> Unit = {

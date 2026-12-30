@@ -44,14 +44,6 @@ internal fun ParkMarker(modifier: Modifier, pins: List<Pin>, stars: Set<String>,
     val multiple = pins.size > 1
     val favorite = pins.any { it.item.parkKey in stars }
     val status = groupStatus(pins)
-    val color = when {
-        muted -> Color(0xFF686D74)
-        status.mixed -> Color(0xFF104C36)
-        status.state == Condition.OPEN -> Color(0xFF106A40)
-        status.state == Condition.CLOSED -> Color(0xFFAF3039)
-        status.state == Condition.OUTSIDE -> Color(0xFF874809)
-        else -> Color(0xFF44536B)
-    }
     val description = buildString {
         if (muted) append("Hors filtre. ")
         if (multiple) {
@@ -68,27 +60,44 @@ internal fun ParkMarker(modifier: Modifier, pins: List<Pin>, stars: Set<String>,
     Box(modifier.size(52.dp).semantics { contentDescription = description }
         .testTag(if (multiple) "cluster_$key" else "pin_$key")
         .clickable(role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
-        Surface(shape = CircleShape, color = color, contentColor = Color.White,
-            border = androidx.compose.foundation.BorderStroke(2.dp, Color.White), shadowElevation = 3.dp) {
-            Row(Modifier.height(34.dp).width(if (multiple) 49.dp else 34.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(statusIcon(if (multiple) status.state else pin.state), null,
-                    Modifier.size(if (multiple) 15.dp else 19.dp),
-                    tint = if (status.mixed && !muted) Color(0xFF95F6BA) else Color.White)
-                if (multiple) {
-                    Spacer(Modifier.width(2.dp))
-                    Text(status.label, fontSize = if (status.label.length > 2) 11.sp else 14.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
-                }
+        MarkerBadge(status, muted, if (multiple) status.state else pin.state)
+        if (favorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).testTag("favorite_$key"), muted)
+    }
+}
+
+// Share the same shapes, colors and symbols between the map and the legend.
+@Composable
+internal fun MarkerBadge(status: ClusterStatus, muted: Boolean = false, iconState: Condition = status.state) {
+    val multiple = status.total > 1
+    val color = when {
+        muted -> Color(0xFF686D74)
+        status.mixed -> Color(0xFF104C36)
+        status.state == Condition.OPEN -> Color(0xFF106A40)
+        status.state == Condition.CLOSED -> Color(0xFFAF3039)
+        status.state == Condition.OUTSIDE -> Color(0xFF874809)
+        else -> Color(0xFF44536B)
+    }
+    Surface(shape = CircleShape, color = color, contentColor = Color.White,
+        border = androidx.compose.foundation.BorderStroke(2.dp, Color.White), shadowElevation = 3.dp) {
+        Row(Modifier.height(34.dp).width(if (multiple) 49.dp else 34.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(statusIcon(iconState), null,
+                Modifier.size(if (multiple) 15.dp else 19.dp),
+                tint = if (status.mixed && !muted) Color(0xFF95F6BA) else Color.White)
+            if (multiple) {
+                Spacer(Modifier.width(2.dp))
+                Text(status.label, fontSize = if (status.label.length > 2) 11.sp else 14.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
-        if (favorite) {
-            Box(Modifier.align(Alignment.TopEnd).size(19.dp)
-                .background(Color(0xFF30220A), CircleShape).border(1.dp, Color.White, CircleShape)
-                .testTag("favorite_$key"), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Star, null, Modifier.size(15.dp),
-                    tint = if (muted) Color(0xFFDDD7BD) else Color(0xFFFFD556))
-            }
-        }
+    }
+}
+
+@Composable
+internal fun FavoriteBadge(modifier: Modifier = Modifier, muted: Boolean = false) {
+    Box(modifier.size(19.dp)
+        .background(Color(0xFF30220A), CircleShape).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Star, null, Modifier.size(15.dp),
+            tint = if (muted) Color(0xFFDDD7BD) else Color(0xFFFFD556))
     }
 }

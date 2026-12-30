@@ -1,2 +1,3 @@
+• En mode Carte, touche « Légende » à côté des filtres pour voir les symboles et des exemples. Les crédits sont séparés sous « © OpenStreetMap ».
 • Touche le nom d’un parc pour ouvrir sa fiche. L’étoile gère les favoris et chaque surface ouvre son propre horaire.
 • Dans la liste et sur la carte, le message « Aucun favori ouvert en ce moment. » tient compte des deux filtres, même si tu n’as encore ajouté aucun parc à tes favoris.
