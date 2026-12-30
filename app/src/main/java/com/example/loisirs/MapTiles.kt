@@ -2,6 +2,7 @@ package com.example.loisirs
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ import kotlin.math.*
 
 internal data class Tile(val zoom: Int, val x: Int, val y: Int) {
     val url get() = "https://tile.openstreetmap.org/$zoom/$x/$y.png"
+
+    fun parentAt(level: Int) = Tile(level, x shr (zoom - level), y shr (zoom - level))
 }
 
 internal fun Camera.visibleTiles(width: Double, height: Double): List<Tile> {
@@ -29,6 +32,48 @@ internal fun Camera.visibleTiles(width: Double, height: Double): List<Tile> {
     }
     return buildList {
         for (y in range(center.y, height)) for (x in range(center.x, width)) add(Tile(z, x, y))
+    }
+}
+
+// Paint a previous zoom under missing tiles. When zooming out, more detailed
+// children fill the part already viewed. Exact tiles always have the last word.
+internal fun tileLayers(wanted: List<Tile>, available: Set<Tile>): List<Tile> {
+    if (wanted.isEmpty() || available.containsAll(wanted)) return wanted
+    val level = wanted.first().zoom
+    val missing = wanted.filterNotTo(mutableSetOf()) { it in available }
+    val parents = mutableSetOf<Tile>()
+    for (tile in missing) {
+        for (z in level - 1 downTo 10) {
+            val parent = tile.parentAt(z)
+            if (parent in available) {
+                parents.add(parent)
+                break
+            }
+        }
+    }
+    val children = available.filter { it.zoom > level && it.parentAt(level) in missing }
+    return parents.sortedBy { it.zoom } + children.sortedBy { it.zoom } + wanted.filter { it in available }
+}
+
+// A small working set of decoded 256px tiles (about 16 MiB). Never request
+// extra tiles for the fallback. The HTTP cache persists across map sessions.
+internal class TileBuffer(private val capacity: Int = 64) {
+    val images = mutableStateMapOf<Tile, ImageBitmap>()
+    private val recent = LinkedHashSet<Tile>()
+
+    fun touch(visible: List<Tile>) {
+        for (tile in visible) if (recent.remove(tile)) recent.add(tile)
+    }
+
+    fun put(tile: Tile, image: ImageBitmap, visible: List<Tile>) {
+        recent.remove(tile)
+        recent.add(tile)
+        images[tile] = image
+        while (recent.size > capacity) {
+            val oldest = recent.firstOrNull { it !in visible } ?: break
+            recent.remove(oldest)
+            images.remove(oldest)
+        }
     }
 }
 

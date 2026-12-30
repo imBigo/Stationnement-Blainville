@@ -2,6 +2,7 @@ package com.example.loisirs
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -96,6 +97,69 @@ class RecreationUiTest {
         rule.onNodeWithTag("park_details").assertIsDisplayed()
         rule.onNodeWithText("Avec bandes").assertExists()
         rule.onNodeWithText("Anneau de glace").assertExists()
+    }
+
+    @Test fun fastPinchOverMarkerWinsAndRevisitingZoomReusesTiles() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        val fetched = mutableListOf<Tile>()
+        val image = ImageBitmap(8, 8)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen,
+                    fetchTile = { tile -> fetched.add(tile); image }) {}
+            }
+        }
+        fun settle() {
+            rule.mainClock.advanceTimeBy(500)
+            rule.waitForIdle()
+        }
+        rule.onNodeWithText("Carte").performClick()
+        settle()
+        val initial = fetched.toList()
+        assertTrue(initial.isNotEmpty())
+        val marker = rule.onNodeWithTag("pin_parc equestre")
+        val reset = rule.onNodeWithContentDescription("Voir tous les parcs")
+        // First finger on the clickable pin, then a quick pinch out.
+        marker.performTouchInput {
+            down(0, center)
+            down(1, center + Offset(width * 0.8f, 0f))
+            moveTo(1, center + Offset(width * 1.6f, 0f), 22L)
+            up(1)
+            up(0)
+        }
+        settle()
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+        reset.assertIsEnabled()
+        assertTrue(fetched.any { it.zoom > initial.first().zoom })
+        val countAfterZoom = fetched.size
+        reset.performClick()
+        settle()
+        assertEquals(countAfterZoom, fetched.size)
+        // The second finger can also land on the marker without opening its sheet.
+        marker.performTouchInput {
+            down(0, center + Offset(width * 0.8f, 0f))
+            down(1, center)
+            moveTo(0, center + Offset(width * 1.6f, 0f), 22L)
+            up(0)
+            up(1)
+        }
+        settle()
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+        reset.assertIsEnabled()
+        assertEquals(countAfterZoom, fetched.size)
+        marker.performClick()
+        rule.onNodeWithTag("park_details").assertIsDisplayed()
+    }
+
+    @Test fun decodedTileBufferEvictsTheLeastRecentlyViewedTile() {
+        val image = ImageBitmap(8, 8)
+        val buffer = TileBuffer(capacity = 2)
+        val (one, two, three) = (1..3).map { Tile(12, it, 1412) }
+        buffer.put(one, image, listOf(one))
+        buffer.put(two, image, listOf(two))
+        buffer.touch(listOf(one))
+        buffer.put(three, image, listOf(three))
+        assertEquals(setOf(one, three), buffer.images.keys.toSet())
     }
 
     @Test fun sharedHoursAppearOnceAndAllSurfacesRemainAccessible() {

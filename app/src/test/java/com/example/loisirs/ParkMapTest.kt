@@ -65,4 +65,26 @@ class ParkMapTest {
         assertTrue(precise.camera().zoom > coarse.camera().zoom)
         assertEquals(park.project(), coarse.camera().center)
     }
+
+    @Test fun keepsLowerResolutionUntilTheNewTilesArrive() {
+        val left = Tile(13, 2400, 2920)
+        val right = left.copy(x = left.x + 1)
+        val parent = left.parentAt(12)
+        val fallback = left.parentAt(11)
+        val wanted = listOf(left, right)
+        assertEquals(listOf(fallback), tileLayers(wanted, setOf(fallback)))
+        assertEquals(listOf(parent), tileLayers(wanted, setOf(parent, fallback)))
+        assertEquals(listOf(parent, left), tileLayers(wanted, setOf(left, parent)))
+        assertEquals(wanted, tileLayers(wanted, setOf(left, right, parent)))
+    }
+
+    @Test fun zoomOutKeepsPreviouslyViewedChildrenOnlyInsideViewport() {
+        val tile = Tile(13, 2400, 2920)
+        val neighbor = tile.copy(x = 2401)
+        val outside = tile.copy(x = 2410)
+        val wanted = listOf(tile.parentAt(12))
+        val available = setOf(tile, neighbor, outside)
+        assertEquals(listOf(tile, neighbor), tileLayers(wanted, available))
+        assertEquals(wanted, tileLayers(wanted, available + wanted))
+    }
 }

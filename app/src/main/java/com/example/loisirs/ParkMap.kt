@@ -3,7 +3,11 @@ package com.example.loisirs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,9 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,14 +59,49 @@ internal fun clusters(pins: List<Pin>, camera: Camera): List<List<Pin>> {
     return groups
 }
 
+// Observe before clickable pins. Claim the sequence at the second finger (no pinch
+// slop), or once one finger actually pans. A stationary single tap reaches the pin.
+private fun Modifier.mapGestures(
+    pxPerDp: Double,
+    transform: (Double, Double, Double, Double, Double) -> Unit,
+) = pointerInput(pxPerDp) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var travel = Offset.Zero
+        var claimed = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val pan = event.calculatePan()
+            travel += pan
+            if (!claimed) {
+                claimed = event.changes.count { it.pressed || it.previousPressed } > 1 ||
+                    travel.getDistance() > viewConfiguration.touchSlop
+            }
+            if (claimed) {
+                val scale = event.calculateZoom()
+                val focus = event.calculateCentroid(useCurrent = false)
+                if (focus != Offset.Unspecified && scale.isFinite() && scale > 0f &&
+                    (scale != 1f || pan != Offset.Zero)) {
+                    transform(pan.x / pxPerDp, pan.y / pxPerDp, scale.toDouble(),
+                        (focus.x - size.width / 2f) / pxPerDp,
+                        (focus.y - size.height / 2f) / pxPerDp)
+                }
+                event.changes.forEach { it.consume() }
+            }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
 @Composable
 internal fun ParkMap(
     groups: List<List<Facility>>, stars: Set<String>, focus: String?, focusRequest: Int,
     fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit,
     open: (Facility) -> Unit, muted: Boolean, filtered: Boolean,
 ) {
-    val pins = groups.mapNotNull { group ->
-        group.firstNotNullOfOrNull { it.point }?.let { Pin(group, it.project()) }
+    val pins = remember(groups) {
+        groups.mapNotNull { group ->
+            group.firstNotNullOfOrNull { it.point }?.let { Pin(group, it.project()) }
+        }
     }
     if (!muted && pins.size < groups.size) {
         Text("Certains parcs sont disponibles seulement dans la liste.",
@@ -77,10 +118,10 @@ internal fun ParkMap(
         .clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer).testTag("park_map")) {
         val width = constraints.maxWidth / density
         val height = (constraints.maxHeight / density - 48).coerceAtLeast(1.0)
-        val positions = pins.map { it.world }.sortedBy { it.x }
-        val initial = Camera.fit(outline, width, height, overview = true)
+        val positions = remember(pins) { pins.map { it.world }.sortedBy { it.x } }
+        val initial = remember(outline, width, height) { Camera.fit(outline, width, height, overview = true) }
         // Empty filters retain the camera and context markers. Non-empty results can be framed.
-        var camera by remember(width, height) { mutableStateOf(initial) }
+        var camera by remember { mutableStateOf(initial) }
         LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height) {
             val target = pins.firstOrNull { it.item.parkKey == focus }
             camera = when {
@@ -91,15 +132,12 @@ internal fun ParkMap(
             }
         }
         val current = camera
-        val layers = clusters(pins, current)
+        val layers = remember(pins, current.zoom) { clusters(pins, current) }
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
-                .pointerInput(density) {
-                    detectTransformGestures { centroid, pan, scale, _ ->
-                        camera = camera.move(pan.x / density, pan.y / density, scale.toDouble(),
-                            (centroid.x - size.width / 2f) / density,
-                            (centroid.y - size.height / 2f) / density)
-                    }
+                .testTag("map_viewport")
+                .mapGestures(density) { dx, dy, scale, x, y ->
+                    camera = camera.move(dx, dy, scale, x, y)
                 }) {
                 BaseMap(current, width, height, fetchTile, tick)
                 MapOverlay(current, outline, fix)
@@ -158,24 +196,32 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
     val wanted = camera.visibleTiles(width, height)
     var tiles by remember { mutableStateOf(wanted) }
     var retry by remember { mutableIntStateOf(0) }
-    val images = remember { mutableStateMapOf<Tile, ImageBitmap?>() }
+    val buffer = remember { TileBuffer() }
+    val failed = remember { mutableStateMapOf<Tile, Boolean>() }
+    val visible by rememberUpdatedState(wanted)
     LaunchedEffect(wanted) {
-        delay(160)
+        buffer.touch(wanted)
+        // Draw from memory immediately. Wait for the pinch to settle before
+        // fetching new detail, skipping intermediate zoom levels.
+        delay(220)
         tiles = wanted
-        images.keys.toList().filterNot { it in wanted }.forEach { images.remove(it) }
+        failed.keys.toList().filterNot { it in wanted }.forEach { failed.remove(it) }
     }
     for (tile in tiles) {
         key(tile) {
             LaunchedEffect(retry) {
-                if (images[tile] == null) images[tile] = fetchTile(tile)
+                if (tile !in buffer.images) {
+                    val image = fetchTile(tile)
+                    if (image != null) buffer.put(tile, image, visible) else failed[tile] = true
+                }
             }
         }
     }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Canvas(Modifier.matchParentSize()) {
         val world = camera.worldSize * density
-        for ((tile, image) in images) {
-            if (image == null) continue
+        for (tile in tileLayers(wanted, buffer.images.keys)) {
+            val image = buffer.images[tile] ?: continue
             val tileSize = world / (1 shl tile.zoom)
             val left = size.width / 2 + tile.x * tileSize - camera.center.x * world
             val top = size.height / 2 + tile.y * tileSize - camera.center.y * world
@@ -185,12 +231,12 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
         }
         if (dark) drawRect(Color(0x440F172A))
     }
-    if (tiles.any { it in images && images[it] == null }) {
+    if (wanted.any { it in failed }) {
         Surface(modifier = Modifier.align(Alignment.BottomCenter).padding(4.dp),
             shape = RoundedCornerShape(12.dp)) {
             TextButton(onClick = {
                 tick()
-                images.keys.toList().filter { images[it] == null }.forEach { images.remove(it) }
+                failed.clear()
                 retry++
             }) {
                 Text("Fond indisponible · Réessayer")
