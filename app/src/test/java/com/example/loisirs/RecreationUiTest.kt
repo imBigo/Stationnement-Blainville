@@ -2,6 +2,7 @@ package com.example.loisirs
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import org.robolectric.annotation.GraphicsMode
@@ -263,7 +264,7 @@ class RecreationUiTest {
         rule.onNodeWithText("Liste").performClick().assertIsSelected()
     }
 
-    @Test fun longRinkSheetOnlyClosesFromTheGrip() {
+    private fun openLongRinkSheet() {
         val hours = listOf(Hours("Horaire des Fêtes", (1..31).map { "$it décembre : 9 h à 22 h" }))
         val rink = FacilityParser.parse(Sport.ICE, sample).facilities.first().copy(hours = hours)
         val board = Board(Snapshot(Report(null, listOf(rink)), 1L), loading = false)
@@ -273,26 +274,57 @@ class RecreationUiTest {
             }
         }
         rule.onNodeWithText("Anneau de glace").performClick()
+        rule.onNodeWithTag("park_details").assertIsDisplayed()
+    }
+
+    @Test fun returningToTopDoesNotDismissUntilANewDeliberatePull() {
+        openLongRinkSheet()
         val header = rule.onNodeWithTag("park_header")
         val top = header.fetchSemanticsNode().boundsInRoot.top
-        rule.onNodeWithTag("park_scroll").performTouchInput { swipeUp() }
-        rule.waitForIdle()
-        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
-        rule.onNodeWithContentDescription("Fermer la fiche").assertIsDisplayed()
-        // Return to the top, then pull again past the start of the schedule.
-        repeat(2) { rule.onNodeWithTag("park_scroll").performTouchInput { swipeDown(durationMillis = 150) } }
-        rule.onNodeWithTag("park_details").performTouchInput {
-            swipe(Offset(center.x, 24f), bottomCenter, 380)
+        val body = rule.onNodeWithTag("park_scroll")
+        fun scrollY() = body.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        body.performTouchInput {
+            swipe(center, center - Offset(0f, height * 0.26f), 800)
         }
         rule.waitForIdle()
+        assertTrue(scrollY() > 0f)
         assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        // The same swipe continues well beyond the top. It must only scroll.
+        body.performTouchInput { swipeDown(durationMillis = 350) }
+        rule.waitForIdle()
+        assertEquals(0f, scrollY(), 1f)
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        // A short fast pull at the top doesn't qualify, even at high velocity.
+        val unit = rule.onNodeWithTag("park_grip").fetchSemanticsNode().boundsInRoot.height
+        body.performTouchInput { swipe(center, center + Offset(0f, unit * 2), 60) }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        body.performTouchInput { swipe(center, center + Offset(0f, unit * 3), 300) }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+    }
+
+    @Test fun titleCanCloseAScrolledRinkSheetWithAShorterPull() {
+        openLongRinkSheet()
+        val body = rule.onNodeWithTag("park_scroll")
+        body.performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        assertTrue(body.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
+        rule.onNodeWithTag("park_header").performTouchInput {
+            swipe(center, center + Offset(0f, height * 1.8f), 250)
+        }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+    }
+
+    @Test fun shortReversedAndCancelledPullsStayOpenThenGripCloses() {
+        openLongRinkSheet()
+        val header = rule.onNodeWithTag("park_header")
+        val top = header.fetchSemanticsNode().boundsInRoot.top
         val handle = rule.onNodeWithTag("park_grip")
         handle.performTouchInput { click() }
         handle.performTouchInput { swipe(center, center + Offset(0f, height.toFloat()), 55) }
         rule.waitForIdle()
         assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
         handle.performTouchInput {
-            // Cross the threshold, then change direction before releasing.
             down(center)
             repeat(6) { moveBy(Offset(0f, height * 0.5f)) }
             repeat(5) { moveBy(Offset(0f, -height * 0.5f)) }
@@ -300,25 +332,52 @@ class RecreationUiTest {
         }
         rule.waitForIdle()
         assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
-        handle.performTouchInput { swipe(center, center + Offset(0f, height * 3f), 400) }
+        handle.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, height * 3f))
+            cancel()
+        }
+        rule.waitForIdle()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        handle.performTouchInput {
+            val start = Offset(width * 0.12f, center.y)
+            swipe(start, start + Offset(0f, height * 2), 350)
+        }
         rule.onNodeWithTag("park_details").assertDoesNotExist()
     }
 
-    @Test fun baseballSheetIgnoresFlicksAndSupportsExplicitClose() {
+    @Test fun baseballSheetSeparatesFavoriteAndCloseAndAcceptsBodyPulls() {
         val park = Facility("Parc Blainville", "Terrain naturel", Condition.CLOSED, "",
             "425, 22e Avenue Est", Sport.BALL.url, null, emptyList())
         val board = Board(Snapshot(Report(null, listOf(park)), 1L), loading = false)
         rule.setContent {
+            var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
-                RecreationScreen(Sport.BALL, board, emptySet(), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.BALL, board, favorites, {}, {}, whenOpen) {
+                    favorites = if (it in favorites) emptySet() else setOf(it)
+                }
             }
         }
         rule.onNodeWithText(park.shortName).performClick()
-        rule.onNodeWithTag("park_scroll").performTouchInput { swipeDown(durationMillis = 100) }
+        val star = rule.onNodeWithTag("park_favorite")
+        val close = rule.onNodeWithContentDescription("Fermer la fiche")
+        val header = rule.onNodeWithTag("park_header").fetchSemanticsNode().boundsInRoot
+        assertTrue(star.fetchSemanticsNode().boundsInRoot.center.x < header.left + header.width * 0.2f)
+        assertTrue(close.fetchSemanticsNode().boundsInRoot.center.x > header.right - header.width * 0.2f)
+        star.performTouchInput { click() }
+        star.assertContentDescriptionEquals("Retirer des favoris")
         rule.onNodeWithTag("park_grip").performTouchInput {
             swipe(center, center + Offset(0f, height * 1.25f), 60)
         }
-        rule.onNodeWithContentDescription("Fermer la fiche").performClick()
+        close.performTouchInput { click() }
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+        rule.onNodeWithText(park.shortName).performClick()
+        star.assertContentDescriptionEquals("Retirer des favoris")
+        val unit = rule.onNodeWithTag("park_grip").fetchSemanticsNode().boundsInRoot.height
+        rule.onNodeWithTag("park_scroll").performTouchInput {
+            val start = Offset(center.x, height * 0.08f)
+            swipe(start, start + Offset(0f, unit * 2.5f), 300)
+        }
         rule.onNodeWithTag("park_details").assertDoesNotExist()
     }
 

@@ -3,8 +3,10 @@ package com.example.loisirs
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -19,17 +21,65 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.openExternalUrl
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlinx.coroutines.launch
+
+// Decide who owns the gesture on touch-down, before verticalScroll can move.
+// A swipe back to the start of the schedule must never turn into a dismissal.
+private suspend fun PointerInputScope.detectParkPull(
+    scroll: ScrollState,
+    headerBottom: () -> Int,
+    onPull: (distance: Float, ready: Boolean) -> Unit,
+    onRelease: (dismiss: Boolean) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val header = down.position.y < headerBottom()
+    if (!header && (scroll.value != 0 || scroll.isScrollInProgress)) return@awaitEachGesture
+
+    val threshold = (if (header) 72.dp else 112.dp).toPx()
+    val slop = viewConfiguration.touchSlop
+    var claimed = false
+    var ready = false
+    var released = false
+    try {
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+            if (change.id != down.id || change.isConsumed) break
+            val delta = change.position - down.position
+            if (!claimed) {
+                if (!change.pressed) break
+                if (delta.getDistance() <= slop) continue
+                // Let taps, horizontal gestures and upward scrolling pass through.
+                if (delta.y < abs(delta.x) * 1.4f) break
+                claimed = true
+            }
+            change.consume()
+            ready = delta.y >= threshold && delta.y >= abs(delta.x) * 1.4f
+            if (!change.pressed) {
+                released = true
+                break
+            }
+            // Resist excess travel so the user can still see the grip and reverse.
+            val travel = (delta.y - slop).coerceAtLeast(0f)
+            onPull(travel.coerceAtMost(threshold) + (travel - threshold).coerceAtLeast(0f) * 0.25f, ready)
+        }
+    } finally {
+        if (claimed) onRelease(released && ready)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,7 +97,10 @@ internal fun ParkDetails(
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.86f
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val threshold = with(LocalDensity.current) { 96.dp.toPx() }
+    val scroll = rememberScrollState()
+    var headerBottom by remember { mutableIntStateOf(0) }
+    var ready by remember { mutableStateOf(false) }
+    var signaled by remember { mutableStateOf(false) }
     var pull by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -60,70 +113,65 @@ internal fun ParkDetails(
     val onDismiss by rememberUpdatedState(dismiss)
     ModalBottomSheet(
         onDismissRequest = dismiss, sheetState = sheet,
-        modifier = Modifier.graphicsLayer { translationY = displacement },
+        // Keep the pointer coordinates outside the translating layer.
+        modifier = Modifier.pointerInput(scroll, closing) {
+            if (closing) return@pointerInput
+            detectParkPull(scroll, { headerBottom },
+                onPull = { distance, armed ->
+                    dragging = true
+                    pull = distance
+                    ready = armed
+                    if (armed && !signaled) {
+                        signaled = true
+                        onThreshold()
+                    }
+                },
+                onRelease = { close ->
+                    dragging = false
+                    ready = false
+                    signaled = false
+                    if (close) {
+                        closing = true
+                        scope.launch {
+                            sheet.hide()
+                            if (!sheet.isVisible) onDismiss()
+                        }
+                    } else {
+                        pull = 0f
+                    }
+                },
+            )
+        }.graphicsLayer { translationY = displacement },
         sheetGesturesEnabled = false, dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        // A scroll or fling in the schedule must never drag the sheet. Only the grip
-        // accepts a pull. Decide on release by net distance, irrespective of speed.
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(148.dp).height(48.dp).testTag("park_grip")
-                .pointerInput(threshold, closing) {
-                    if (closing) return@pointerInput
-                    var signaled = false
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            dragging = true
-                            pull = 0f
-                            signaled = false
-                        },
-                        onVerticalDrag = { change, delta ->
-                            change.consume()
-                            pull += delta
-                            if (pull >= threshold && !signaled) {
-                                signaled = true
-                                onThreshold()
-                            }
-                        },
-                        onDragCancel = { dragging = false; pull = 0f },
-                        onDragEnd = {
-                            dragging = false
-                            if (pull < threshold) {
-                                pull = 0f
-                            } else {
-                                closing = true
-                                scope.launch {
-                                    sheet.hide()
-                                    if (!sheet.isVisible) onDismiss()
-                                }
-                            }
-                        },
-                    )
-                }, contentAlignment = Alignment.Center) {
-                val ready = pull >= threshold
-                Surface(
-                    modifier = Modifier.width(if (ready) 60.dp else 44.dp).height(5.dp),
-                    color = if (ready) colors.primary else colors.onSurfaceVariant,
-                    shape = RoundedCornerShape(4.dp),
-                ) {}
-            }
-        }
-        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).navigationBarsPadding()
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp).navigationBarsPadding()
             .testTag("park_details")) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 6.dp)
-                .testTag("park_header"), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.park, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = star) {
-                    Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
-                        tint = if (favorite) favoriteColor() else colors.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().onSizeChanged { headerBottom = it.height }) {
+                Box(Modifier.fillMaxWidth().height(48.dp).testTag("park_grip"),
+                    contentAlignment = Alignment.Center) {
+                    Surface(
+                        modifier = Modifier.width(if (ready) 60.dp else 44.dp).height(5.dp),
+                        color = if (ready) colors.primary else colors.onSurfaceVariant,
+                        shape = RoundedCornerShape(4.dp),
+                    ) {}
                 }
-                IconButton(onClick = { tick(); dismiss() }) {
-                    Icon(Icons.Rounded.Close, "Fermer la fiche")
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
+                    .testTag("park_header"), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = star, modifier = Modifier.size(48.dp).testTag("park_favorite")) {
+                        Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+                            tint = if (favorite) favoriteColor() else colors.onSurfaceVariant)
+                    }
+                    Text(item.park, Modifier.weight(1f).padding(horizontal = 4.dp),
+                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                    IconButton(onClick = { tick(); dismiss() }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Close, "Fermer la fiche")
+                    }
                 }
             }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false)
-                .testTag("park_scroll").verticalScroll(rememberScrollState())
+                .testTag("park_scroll").verticalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (board.failed || board.loading) Text("Données en mémoire", color = colors.error)
