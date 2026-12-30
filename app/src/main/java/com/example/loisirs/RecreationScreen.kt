@@ -130,9 +130,11 @@ internal fun RecreationScreen(
     }
     val empty = report != null && groups.isEmpty()
     val emptyMessage = when {
+        favoritesOnly && openOnly -> if (query.isBlank()) "Aucun favori ouvert en ce moment."
+            else "Aucun favori ouvert ne correspond à ta recherche."
         query.isNotBlank() -> "Aucun résultat pour cette recherche."
-        favoritesOnly && stars.isEmpty() -> "Aucun parc en favori."
-        favoritesOnly && openOnly -> "Aucun favori ouvert en ce moment."
+        favoritesOnly && stars.isEmpty() -> if (map) "Aucun parc en favori."
+            else "Touche l’étoile d’un parc pour l’ajouter à tes favoris."
         favoritesOnly -> "Aucun favori dans cette catégorie."
         sport == Sport.ICE -> "Aucune patinoire ouverte en ce moment."
         else -> "Aucun terrain ouvert en ce moment."
@@ -274,9 +276,7 @@ internal fun RecreationScreen(
                     item(key = "source") { source() }
                     if (empty) {
                         item {
-                            Text(if (favoritesOnly && stars.isEmpty() && query.isBlank())
-                                "Touche l’étoile d’un parc pour l’ajouter à tes favoris."
-                            else emptyMessage)
+                            Text(emptyMessage)
                             TextButton(onClick = ::reset) { Text("Tout afficher") }
                         }
                     }

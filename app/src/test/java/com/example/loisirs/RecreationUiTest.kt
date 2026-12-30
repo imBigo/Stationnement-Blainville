@@ -235,6 +235,31 @@ class RecreationUiTest {
         assertEquals(store.favorites, next.favorites)
     }
 
+    @Test fun combinedFiltersExplainEmptyFavoritesInListAndMap() {
+        val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+            }
+        }
+        val combined = "Aucun favori ouvert en ce moment."
+        rule.onNodeWithText("Favoris").performClick()
+        rule.onNodeWithText("Touche l’étoile d’un parc pour l’ajouter à tes favoris.").assertIsDisplayed()
+        rule.onNodeWithText("Ouvert · 1/3").performClick()
+        rule.onNodeWithText(combined).assertIsDisplayed()
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithText(combined).assertIsDisplayed()
+        rule.onNodeWithTag("park_map").assertIsDisplayed()
+        rule.onNodeWithText("Ouvert · 1/3").performClick()
+        rule.onNodeWithText("Aucun parc en favori.").assertIsDisplayed()
+        rule.onNodeWithText("Ouvert · 1/3").performClick()
+        rule.onNodeWithContentDescription("Rechercher").performClick()
+        rule.onNodeWithTag("facility_search").performTextInput("est")
+        rule.onNodeWithText("Aucun favori ouvert ne correspond à ta recherche.").assertIsDisplayed()
+        rule.onNodeWithText("Tout afficher").performClick()
+        rule.onNodeWithTag("map_empty").assertDoesNotExist()
+    }
+
     @Test fun emptyResultsKeepTheMapAndFavoriteBadges() {
         val report = FacilityParser.parse(Sport.ICE, sample)
         val closed = report.copy(facilities = report.facilities.map { it.copy(condition = Condition.CLOSED) })
@@ -252,6 +277,7 @@ class RecreationUiTest {
         rule.onNodeWithTag("favorite_parc equestre", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("Ouvert · 0/3").performClick()
         rule.onNodeWithTag("map_empty").assertIsDisplayed()
+        rule.onNodeWithText("Aucun favori ouvert en ce moment.").assertIsDisplayed()
         rule.onNodeWithTag("park_map").assertIsDisplayed()
         rule.onNodeWithTag("pin_parc equestre").assert(
             hasContentDescription("Hors filtre", substring = true))

@@ -1,0 +1,1 @@
+• Dans la liste et sur la carte, le message « Aucun favori ouvert en ce moment. » tient compte des deux filtres, même si tu n’as encore ajouté aucun parc à tes favoris.
