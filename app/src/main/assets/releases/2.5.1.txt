@@ -1,0 +1,6 @@
+Lieux 2.5.1 · Version d’essai
+
+• Retrouve les lieux par catégorie et replie les sections pour passer rapidement de l’une à l’autre.
+• Touche une étiquette dans une fiche pour filtrer la liste et la carte. Les critères se combinent.
+• Filtre directement par stationnement, borne de recharge ou réparation de vélos.
+• Fais glisser les filtres et les légendes vers le bas pour les fermer.

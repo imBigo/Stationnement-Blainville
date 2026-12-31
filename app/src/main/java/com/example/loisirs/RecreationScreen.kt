@@ -256,7 +256,7 @@ internal fun RecreationScreen(
                     Spacer(Modifier.width(4.dp))
                     Text("Légende")
                 }
-                if (legend) MapLegend { legend = false }
+                if (legend) MapLegend(tick) { legend = false }
             }
         }
         val source: @Composable () -> Unit = {

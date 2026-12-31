@@ -1,7 +1,6 @@
 package com.example.loisirs
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
@@ -19,7 +18,7 @@ import kotlinx.coroutines.CancellationException
 @Composable
 internal fun PlaceDetails(
     place: Place, store: PlacesStore, favorite: Boolean, tick: () -> Unit,
-    star: () -> Unit, showMap: () -> Unit, dismiss: () -> Unit,
+    star: () -> Unit, services: Set<Int>, toggle: (Int) -> Unit, showMap: () -> Unit, dismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -41,7 +40,7 @@ internal fun PlaceDetails(
         }
         loading = false
     }
-    DetailSheet(site.name, "place", favorite, tick, star, dismiss) {
+    SlidingSheet(site.name, "place", tick, dismiss, favorite, star) {
         Text(place.topic.label, style = MaterialTheme.typography.titleSmall, color = colors.primary)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         info?.let {
@@ -78,13 +77,9 @@ internal fun PlaceDetails(
         if (place.features.isNotEmpty()) {
             HorizontalDivider(color = colors.outlineVariant)
             Text("Sur place", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                place.features.forEach { label ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceContainerHigh) {
-                        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((id, label) in place.featuresById) {
+                    ServiceChip(id, label, id in services, "detail") { toggle(id) }
                 }
             }
         }

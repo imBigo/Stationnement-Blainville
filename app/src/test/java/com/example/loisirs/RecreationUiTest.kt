@@ -376,7 +376,10 @@ class RecreationUiTest {
         rule.onNodeWithText("Limite approximative de Blainville").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Licence de Statistique Canada").assertDoesNotExist()
         rule.onNodeWithText("© contributeurs OpenStreetMap").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Fermer").performClick()
+        rule.onNodeWithTag("recreation_legend_header").performTouchInput {
+            swipe(center, center + Offset(0f, height * 2f), 300)
+        }
+        rule.onNodeWithTag("recreation_legend_details").assertDoesNotExist()
         rule.onNodeWithText("© OpenStreetMap").performClick()
         rule.onNodeWithText("Crédits de la carte").assertIsDisplayed()
         rule.onNodeWithText("© contributeurs OpenStreetMap").assertIsDisplayed()

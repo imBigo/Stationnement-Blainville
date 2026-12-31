@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,7 +99,7 @@ internal fun ParkDetails(
     var selected by remember(initial.parkKey) { mutableStateOf(initial.kind) }
     val item = group.firstOrNull { it.kind == selected } ?: initial
     val schedule = remember(item.hours, date) { item.hours.schedule(date) }
-    DetailSheet(item.park, "park", favorite, tick, star, dismiss) {
+    SlidingSheet(item.park, "park", tick, dismiss, favorite, star) {
         if (board.failed || board.loading) Text("Données en mémoire", color = colors.error)
         if (separate) Text("Choisis une surface pour voir son horaire.",
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -161,9 +163,10 @@ internal fun ParkDetails(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DetailSheet(
-    title: String, tag: String, favorite: Boolean, tick: () -> Unit, star: () -> Unit,
-    dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit,
+internal fun SlidingSheet(
+    title: String, tag: String, tick: () -> Unit, dismiss: () -> Unit,
+    favorite: Boolean = false, star: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     // Keep the drag anchor independent of the changing top inset. Only the body scrolls.
@@ -183,7 +186,7 @@ internal fun DetailSheet(
     )
     val onThreshold by rememberUpdatedState(tick)
     val onDismiss by rememberUpdatedState(dismiss)
-    // Attach inside the modal, where y=0 is always the top of this park's sheet.
+    // Attach inside the modal, where y=0 is always the top of the sheet.
     val dismissGesture = Modifier.pointerInput(scroll, closing) {
         var signaled = false
         if (closing) return@pointerInput
@@ -233,22 +236,26 @@ internal fun DetailSheet(
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
                     .testTag("${tag}_header"), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = star, modifier = Modifier.size(48.dp).testTag("${tag}_favorite")) {
+                    if (star != null) IconButton(onClick = star, modifier = Modifier.size(48.dp).testTag("${tag}_favorite")) {
                         Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
                             tint = if (favorite) favoriteColor() else colors.onSurfaceVariant)
                     }
-                    Text(title, Modifier.weight(1f).padding(horizontal = 4.dp),
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                    Text(title, Modifier.weight(1f).semantics { heading() }
+                        .padding(start = if (star == null) 12.dp else 4.dp, end = 4.dp),
+                        textAlign = if (star == null) TextAlign.Start else TextAlign.Center,
+                        style = if (star == null) MaterialTheme.typography.titleLarge
+                            else MaterialTheme.typography.headlineSmall)
                     IconButton(onClick = { tick(); dismiss() }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, "Fermer la fiche")
+                        Icon(Icons.Rounded.Close, if (star == null) "Fermer" else "Fermer la fiche")
                     }
                 }
+                if (star == null) HorizontalDivider(color = colors.outlineVariant)
             }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false)
                 .testTag("${tag}_scroll").verticalScroll(scroll)
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                .padding(start = 20.dp, end = 20.dp, top = if (star == null) 12.dp else 0.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (star == null) 0.dp else 8.dp)) {
                 content()
             }
         }

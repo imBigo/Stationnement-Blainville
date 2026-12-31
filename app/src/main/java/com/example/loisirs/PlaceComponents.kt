@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +31,6 @@ private val PlaceTopic.icon get() = when (this) {
     PlaceTopic.SPORT -> Icons.Rounded.SportsBasketball
     PlaceTopic.SERVICES -> Icons.Rounded.AccountBalance
     PlaceTopic.SCHOOL -> Icons.Rounded.School
-    PlaceTopic.TRANSIT -> Icons.Rounded.DirectionsCar
 }
 
 private fun PlaceTopic.color(dark: Boolean) = when (this) {
@@ -38,7 +39,6 @@ private fun PlaceTopic.color(dark: Boolean) = when (this) {
     PlaceTopic.SPORT -> if (dark) Color(0xFFFFB87D) else Color(0xFF984607)
     PlaceTopic.SERVICES -> if (dark) Color(0xFF98C3FF) else Color(0xFF265AA0)
     PlaceTopic.SCHOOL -> if (dark) Color(0xFFF6A6C7) else Color(0xFF973D6C)
-    PlaceTopic.TRANSIT -> if (dark) Color(0xFF80DAED) else Color(0xFF10667D)
 }
 
 @Composable
@@ -52,14 +52,15 @@ private fun TopicIcon(topic: PlaceTopic) {
 
 @Composable
 internal fun PlaceCard(
-    place: Place, favorite: Boolean, service: Int?, query: String, modifier: Modifier,
+    place: Place, favorite: Boolean, services: Set<Int>, query: String, modifier: Modifier,
     star: () -> Unit, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val description = remember(place, service, query) {
+    val description = remember(place, services, query) {
         val match = query.normalized()
+        val picked = services.mapNotNull { amenities[it] }
         val sorted = place.features.sortedByDescending { feature ->
-            feature == service?.let { amenities[it] } || (match.isNotBlank() && match in feature.normalized())
+            feature in picked || (match.isNotBlank() && match in feature.normalized())
         }
         val hints = sorted.filterNot { it.normalized() in place.mapTitle.normalized() }
         if (hints.isEmpty()) place.topic.label else hints.take(2).joinToString("  ·  ") +
@@ -87,23 +88,23 @@ internal fun PlaceCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlaceFilters(
-    places: List<Place>, topic: PlaceTopic?, service: Int?, dismiss: () -> Unit,
-    choose: (PlaceTopic?, Int?) -> Unit,
+    places: List<Place>, topic: PlaceTopic?, services: Set<Int>, tick: () -> Unit,
+    dismiss: () -> Unit, choose: (PlaceTopic?) -> Unit, toggle: (Int) -> Unit,
 ) {
     val counts = remember(places) { places.flatMap { it.tags }.groupingBy { it }.eachCount() }
-    MapPanel("Explorer par catégorie", dismiss) {
+    SlidingSheet("Explorer par catégorie", "place_filters", tick, dismiss) {
         for (group in listOf(null) + PlaceTopic.entries) {
-            val selected = group == topic && service == null
-            val count = places.count { group == null || group in it.topics }
-            if (count == 0) continue
+            val selected = group == topic
+            val count = places.count { (group == null || group in it.topics) && it.tags.containsAll(services) }
+            if (count == 0 && group != null && !selected) continue
             Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
-                choose(group, null)
+                choose(group)
             }.heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (group != null) TopicIcon(group) else Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary)
                 }
-                Text(group?.label ?: "Tous les lieux", Modifier.weight(1f),
+                Text(group?.label ?: if (services.isEmpty()) "Tous les lieux" else "Toutes les catégories", Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall)
                 Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
@@ -111,14 +112,56 @@ internal fun PlaceFilters(
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        Text("Activités et services", style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((id, label) in amenities) {
-                if (id !in counts) continue
-                FilterChip(selected = service == id, label = { Text(label) },
-                    onClick = { choose(null, id.takeUnless { it == service }) })
+        Text("Choisis un ou plusieurs critères. Les lieux affichés doivent tous les respecter.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for ((title, ids) in listOf(
+            "Stationnement, recharge et vélo" to accessServices,
+            "Activités et services" to (amenities.keys - accessServices),
+        )) {
+            Text(title, Modifier.padding(top = 14.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (id in ids) {
+                    if (id in counts || id in services) {
+                        ServiceChip(id, amenities.getValue(id), id in services, "filter") { toggle(id) }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+internal fun ServiceChip(id: Int, label: String, selected: Boolean, source: String, toggle: () -> Unit) {
+    FilterChip(selected = selected, onClick = toggle,
+        modifier = Modifier.testTag("${source}_tag_$id"),
+        label = { Text(label) }, shape = RoundedCornerShape(12.dp),
+        leadingIcon = if (selected) {
+            { Icon(Icons.Rounded.Check, null, Modifier.size(16.dp)) }
+        } else if (source == "detail") {
+            { Icon(Icons.Rounded.Add, null, Modifier.size(16.dp)) }
+        } else null,
+        trailingIcon = if (source == "active") {
+            { Icon(Icons.Rounded.Close, "Retirer le filtre $label", Modifier.size(16.dp)) }
+        } else null)
+}
+
+@Composable
+internal fun SectionHeader(section: PlaceSection, collapsed: Boolean, toggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val tint = section.topic?.color(colors.background.luminance() < 0.5f) ?: favoriteColor()
+    Surface(onClick = toggle, color = colors.background,
+        modifier = Modifier.fillMaxWidth().testTag("section_${section.key}").semantics {
+            heading()
+            stateDescription = if (collapsed) "Repliée" else "Dépliée"
+        }) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(section.topic?.icon ?: Icons.Rounded.Star, null, Modifier.size(21.dp), tint)
+            Text(section.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(section.places.size.toString(), style = MaterialTheme.typography.labelLarge, color = tint)
+            Icon(if (collapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                null, Modifier.size(22.dp), colors.onSurfaceVariant)
         }
     }
 }
@@ -150,8 +193,8 @@ internal fun PlaceMarker(
 }
 
 @Composable
-internal fun PlaceLegend(dismiss: () -> Unit) {
-    MapPanel("Légende des lieux", dismiss) {
+internal fun PlaceLegend(tick: () -> Unit, dismiss: () -> Unit) {
+    SlidingSheet("Légende des lieux", "places_legend", tick, dismiss) {
         for (topic in PlaceTopic.entries) {
             LegendRow(topic.label) {
                 Box(Modifier.size(34.dp).background(topic.color(false), CircleShape),
@@ -169,10 +212,6 @@ internal fun PlaceLegend(dismiss: () -> Unit) {
         LegendRow("Hors filtre", "Sans résultat, les lieux restent visibles en gris.") {
             Icon(Icons.Rounded.Place, null, tint = Color.Gray)
         }
-        LegendRow("Ma position", "Le point bleu disparaît après deux minutes ou quand tu quittes la carte.") {
-            Icon(Icons.Rounded.MyLocation, null, tint = MaterialTheme.colorScheme.primary)
-        }
-        Text("Le trait bleu délimite approximativement Blainville.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MapReferenceRows()
     }
 }

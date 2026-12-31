@@ -10,11 +10,13 @@ internal enum class PlaceTopic(val label: String, val ids: Set<Int>) {
     PARK("Parcs et nature", setOf(1, 57, 73, 23)),
     CULTURE("Culture", setOf(10, 30, 77, 78, 84, 102)),
     SPORT("Sports", setOf(6, 9, 12, 13, 15, 18, 19, 20, 21, 24, 25, 26, 27, 41, 44, 58, 70, 71, 81, 86, 103)),
-    SERVICES("Services", setOf(28, 29, 31, 32, 33, 35, 37, 39, 40, 42)),
+    SERVICES("Services publics", setOf(28, 29, 31, 32, 33, 35, 37, 39, 40, 42)),
     SCHOOL("Écoles", setOf(36)),
-    TRANSIT("Mobilité", setOf(11, 43, 69)),
+
 }
 
+// Parking, charging and bike repair describe amenities, not the kind of place.
+internal val accessServices = setOf(43, 11, 69)
 internal val amenities = linkedMapOf(
     16 to "Jeux d’eau", 17 to "Parc à chiens", 23 to "Sentiers pédestres",
     13 to "Butte à glisser", 5 to "Aire de jeux", 10 to "Bibliothèque",
@@ -43,13 +45,16 @@ internal data class CityPoint(
 internal data class Place(val sites: List<CityPoint>) : MapTarget {
     val main = sites.first()
     val tags = sites.flatMapTo(mutableSetOf()) { it.tags }
-    val topics = PlaceTopic.entries.filter { tag -> tag.ids.any { it in tags } }
+    // Assign one primary section. A park with a tennis court stays searchable under Sports.
+    private val matchedTopics = PlaceTopic.entries.filter { group -> group.ids.any { it in tags } }
     val topic = when {
         36 in tags -> PlaceTopic.SCHOOL
-        1 in tags -> PlaceTopic.PARK
-        else -> topics.firstOrNull() ?: PlaceTopic.SERVICES
+        1 in tags || main.name.normalized().startsWith("parc ") -> PlaceTopic.PARK
+        else -> matchedTopics.firstOrNull() ?: PlaceTopic.SERVICES
     }
-    val features = amenities.filterKeys { it in tags }.values.toList()
+    val topics = (matchedTopics + topic).distinct()
+    val featuresById = amenities.filterKeys { it in tags }
+    val features = featuresById.values.toList()
     override val world = main.point.project()
     override val mapKey = main.id.toString()
     override val mapTitle = main.name
@@ -69,13 +74,25 @@ internal data class Place(val sites: List<CityPoint>) : MapTarget {
 }
 
 internal fun List<Place>.matchingPlaces(
-    query: String, topic: PlaceTopic?, service: Int?, favoritesOnly: Boolean, stars: Set<String>,
+    query: String, topic: PlaceTopic?, services: Set<Int>, favoritesOnly: Boolean, stars: Set<String>,
 ): List<Place> {
     val words = query.normalized().split(' ')
     return filter { place ->
         (!favoritesOnly || place.mapKey in stars) && (topic == null || topic in place.topics) &&
-            (service == null || service in place.tags) && place.matches(words)
+            place.tags.containsAll(services) && place.matches(words)
     }.sortedByDescending { it.mapKey in stars }
+}
+
+internal data class PlaceSection(val topic: PlaceTopic?, val places: List<Place>) {
+    val key get() = topic?.name ?: "favorites"
+    val title get() = topic?.label ?: "Mes favoris"
+}
+
+internal fun List<Place>.sections(stars: Set<String>): List<PlaceSection> {
+    val groups = groupBy { if (it.mapKey in stars) null else it.topic }
+    return (listOf(null) + PlaceTopic.entries).mapNotNull { topic ->
+        groups[topic]?.let { PlaceSection(topic, it) }
+    }
 }
 
 internal data class PlaceInfo(val address: String, val hours: String, val phone: String)

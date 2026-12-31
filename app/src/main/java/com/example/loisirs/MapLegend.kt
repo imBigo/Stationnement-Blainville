@@ -23,8 +23,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.openExternalUrl
 
 @Composable
-internal fun MapLegend(dismiss: () -> Unit) {
-    MapPanel("Légende de la carte", dismiss) {
+internal fun MapLegend(tick: () -> Unit, dismiss: () -> Unit) {
+    SlidingSheet("Légende de la carte", "recreation_legend", tick, dismiss) {
         SectionTitle("État des parcs")
         LegendRow("Ouvert", "Au moins une surface est ouverte.") {
             MarkerBadge(ClusterStatus(Condition.OPEN, 1, 1))
@@ -52,21 +52,26 @@ internal fun MapLegend(dismiss: () -> Unit) {
         LegendRow("Hors filtre", "Sans résultat, les repères restent visibles en gris.") {
             MarkerBadge(ClusterStatus(Condition.CLOSED, 0, 1), muted = true)
         }
-        LegendRow("Ma position", "Le cercle indique la précision. Le point disparaît après deux minutes ou quand tu quittes la carte.") {
-            Canvas(Modifier.size(34.dp)) {
-                drawCircle(PositionBlue.copy(alpha = 0.17f))
-                drawCircle(PositionBlue.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-                drawCircle(Color.White, 8.dp.toPx())
-                drawCircle(PositionBlue, 5.5.dp.toPx())
-            }
+        MapReferenceRows()
+    }
+}
+
+@Composable
+internal fun MapReferenceRows() {
+    LegendRow("Ma position", "Le cercle indique la précision. Le point disparaît après deux minutes ou quand tu quittes la carte.") {
+        Canvas(Modifier.size(34.dp)) {
+            drawCircle(PositionBlue.copy(alpha = 0.17f))
+            drawCircle(PositionBlue.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
+            drawCircle(Color.White, 8.dp.toPx())
+            drawCircle(PositionBlue, 5.5.dp.toPx())
         }
-        LegendRow("Limite approximative de Blainville") {
-            Canvas(Modifier.size(34.dp)) {
-                val start = Offset(0f, center.y)
-                val end = Offset(size.width, center.y)
-                drawLine(Color.White, start, end, strokeWidth = 4.dp.toPx())
-                drawLine(BoundaryBlue, start, end, strokeWidth = 2.dp.toPx())
-            }
+    }
+    LegendRow("Limite approximative de Blainville") {
+        Canvas(Modifier.size(34.dp)) {
+            val start = Offset(0f, center.y)
+            val end = Offset(size.width, center.y)
+            drawLine(Color.White, start, end, strokeWidth = 4.dp.toPx())
+            drawLine(BoundaryBlue, start, end, strokeWidth = 2.dp.toPx())
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.example.loisirs
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -51,12 +52,12 @@ class PlacesTest {
         assertNotEquals(chambery.main.directions, chambery.sites.last().directions)
         assertEquals(setOf(18, 244), park.sites.map { it.id }.toSet())
         assertTrue(43 in park.tags && 18 in park.tags)
-        assertEquals(park, all.matchingPlaces("patinoire", PlaceTopic.PARK, 43, true, setOf("18")).single())
-        assertTrue(all.matchingPlaces("jeux eau", null, null, true, setOf("88")).isEmpty())
-        assertEquals(5, all.matchingPlaces("jeux eau", null, null, false, emptySet()).size)
+        assertEquals(park, all.matchingPlaces("patinoire", PlaceTopic.PARK, setOf(43), true, setOf("18")).single())
+        assertTrue(all.matchingPlaces("jeux eau", null, emptySet(), true, setOf("88")).isEmpty())
+        assertEquals(5, all.matchingPlaces("jeux eau", null, emptySet(), false, emptySet()).size)
         assertEquals("88", all.matchingPlaces("bibliotheque paul", PlaceTopic.CULTURE,
-            null, false, emptySet()).single().mapKey)
-        assertEquals("88", all.matchingPlaces("", null, null, false, setOf("88")).first().mapKey)
+            emptySet(), false, emptySet()).single().mapKey)
+        assertEquals("88", all.matchingPlaces("", null, emptySet(), false, setOf("88")).first().mapKey)
         for (z in listOf(10.0, 12.5, 15.0, 17.0)) {
             val pins = clusters(all, Camera(park.world, z))
             assertEquals(all.size, pins.sumOf { it.size })
@@ -157,5 +158,68 @@ class PlacesTest {
         rule.onNodeWithText("À découvrir · 103 lieux").assertIsDisplayed()
         rule.onNodeWithContentDescription("Légende des lieux").performClick()
         rule.onNodeWithText("Légende des lieux").assertIsDisplayed()
+    }
+    @Test fun sectionsAreUniqueAndAccessServicesRemainSearchable() {
+        val all = places
+        val groups = all.sections(setOf("89", "18"))
+        assertEquals("Mes favoris", groups.first().title)
+        assertEquals(2, groups.first().places.size)
+        assertEquals(all.size, groups.sumOf { it.places.size })
+        assertEquals(all.toSet(), groups.flatMap { it.places }.toSet())
+        assertEquals(PlaceTopic.SERVICES, all.single { it.mapTitle == "Gare Blainville" }.topic)
+        assertEquals(PlaceTopic.PARK, all.single { it.mapTitle == "Parc Ronald-Leduc" }.topic)
+        assertEquals(listOf(18, 4, 2), listOf(43, 11, 69).map { id -> all.count { id in it.tags } })
+        assertEquals(3, all.matchingPlaces("", null, setOf(28, 34), false, emptySet()).size)
+        assertEquals("89", all.matchingPlaces("caserne", PlaceTopic.SERVICES, setOf(28, 34),
+            true, setOf("89", "18")).single().mapKey)
+    }
+
+    @Test fun combinedTagsFromCaserneSevenWorkInBothViews() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithContentDescription("Rechercher un lieu").performClick()
+        rule.onNodeWithTag("place_query").performTextInput("caserne")
+        rule.onNodeWithTag("place_89").performClick()
+        rule.onNodeWithTag("detail_tag_34").performScrollTo().performClick()
+        rule.onNodeWithTag("place_details").assertDoesNotExist()
+        rule.onNodeWithTag("active_tag_34").assertIsDisplayed()
+        rule.onNodeWithText("2 lieux").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Fermer la recherche").performClick()
+        rule.onNodeWithText("21 lieux").assertIsDisplayed()
+        rule.onNodeWithTag("places_list").performScrollToNode(hasTestTag("place_89"))
+        rule.onNodeWithTag("place_89").performClick()
+        rule.onNodeWithTag("detail_tag_28").performScrollTo().performClick()
+        rule.onNodeWithText("3 lieux").assertIsDisplayed()
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("active_tag_28").performClick()
+        rule.onNodeWithText("21 lieux").assertIsDisplayed()
+        rule.onNodeWithTag("map_viewport").assertIsDisplayed()
+        rule.onNodeWithTag("active_tag_34").performClick()
+        rule.onNodeWithText("À découvrir · 103 lieux").assertIsDisplayed()
+    }
+
+    @Test fun groupNavigationAndSlidingSheets() {
+        render(AppThemeMode.LIGHT)
+        rule.onNodeWithText("Tout replier").performClick()
+        rule.onNodeWithTag("section_SERVICES").performClick()
+        rule.onNodeWithTag("places_list").performScrollToNode(hasTestTag("place_89"))
+        rule.onNodeWithTag("place_89").assertIsDisplayed()
+        rule.onNodeWithTag("place_filters").performClick()
+        rule.onNodeWithText("Mobilité").assertDoesNotExist()
+        rule.onNodeWithTag("filter_tag_69").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("place_filters_scroll").performTouchInput { swipeDown(durationMillis = 400) }
+        rule.onNodeWithTag("place_filters_details").assertIsDisplayed()
+        swipeHeader("place_filters")
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithContentDescription("Légende des lieux").performClick()
+        rule.onNodeWithText("Limite approximative de Blainville").performScrollTo().assertIsDisplayed()
+        swipeHeader("places_legend")
+        rule.onNodeWithTag("map_viewport").assertIsDisplayed()
+    }
+
+    private fun swipeHeader(id: String) {
+        rule.onNodeWithTag("${id}_header").performTouchInput {
+            swipe(center, center + Offset(0f, height * 2f), 300)
+        }
+        rule.onNodeWithTag("${id}_details").assertDoesNotExist()
     }
 }

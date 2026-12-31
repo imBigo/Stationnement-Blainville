@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -76,7 +78,12 @@ internal fun PlacesScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var topic by rememberSaveable { mutableStateOf<PlaceTopic?>(null) }
-    var service by rememberSaveable { mutableStateOf<Int?>(null) }
+    var services by rememberSaveable(stateSaver = listSaver<Set<Int>, Int>(
+        save = { it.toList() }, restore = { it.toSet() },
+    )) { mutableStateOf(emptySet()) }
+    var collapsed by rememberSaveable(stateSaver = listSaver<Set<String>, String>(
+        save = { it.toList() }, restore = { it.toSet() },
+    )) { mutableStateOf(emptySet()) }
     var starred by rememberSaveable { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
     var legend by remember { mutableStateOf(false) }
@@ -84,21 +91,26 @@ internal fun PlacesScreen(
     var focus by rememberSaveable { mutableStateOf<String?>(null) }
     var request by remember { mutableIntStateOf(0) }
     val places = directory?.places.orEmpty()
-    val filterName = topic?.label ?: service?.let { amenities[it] }
-    val filtered = filterName != null || starred || query.isNotBlank()
-    val results = remember(places, query, topic, service, starred, stars) {
-        places.matchingPlaces(query, topic, service, starred, stars)
+    val filterName = topic?.label
+    val filtered = filterName != null || services.isNotEmpty() || starred || query.isNotBlank()
+    val results = remember(places, query, topic, services, starred, stars) {
+        places.matchingPlaces(query, topic, services, starred, stars)
     }
+    val sections = remember(results, filtered, stars) {
+        if (filtered) emptyList() else results.sections(stars)
+    }
+    val allCollapsed = sections.isNotEmpty() && sections.all { it.key in collapsed }
     val empty = results.isEmpty() && places.isNotEmpty()
     val list = rememberLazyListState()
     val motion = rememberAnimationsEnabled()
-    LaunchedEffect(query, topic, service, starred) { list.scrollToItem(0) }
+    LaunchedEffect(query, topic, services, starred) { list.scrollToItem(0) }
     fun open(place: Place) { focusManager.clearFocus(); tick(); details = place }
     fun favorite(place: Place) {
         tick()
         if (!map && list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == place.mapKey) {
             list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
+        if (place.mapKey !in stars) collapsed = collapsed - "favorites"
         toggle(place.mapKey)
     }
     fun clear() {
@@ -106,8 +118,15 @@ internal fun PlacesScreen(
         searching = false
         starred = false
         topic = null
-        service = null
+        services = emptySet()
         focus = null
+    }
+    fun toggleService(id: Int) {
+        tick()
+        services = if (id in services) services - id else services + id
+        focus = null
+        details = null
+        selecting = false
     }
     fun closeSearch() { searching = false; query = ""; focus = null }
     BackHandler(enabled = (map || searching) && details == null && !selecting && !legend) {
@@ -151,13 +170,24 @@ internal fun PlacesScreen(
                 tick(); starred = !starred; focus = null
             }
         }
+        if (services.isNotEmpty()) {
+            // Stay one row high even when several tags are active on the map.
+            val row = rememberLazyListState()
+            LaunchedEffect(services) { row.scrollToItem(0) }
+            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().testTag("active_services")) {
+                items(services.toList().asReversed(), key = { it }) { id ->
+                    ServiceChip(id, amenities.getValue(id), true, "active") { toggleService(id) }
+                }
+            }
+        }
         if (failed) Text(if (directory == null) "Catalogue indisponible. Réessaie plus tard."
             else "Actualisation impossible · Liste enregistrée",
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         if (directory == null) return@Column
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             val subtitle = when {
-                empty && starred && (query.isNotBlank() || filterName != null) -> "Aucun favori pour ces filtres."
+                empty && starred && (query.isNotBlank() || filterName != null || services.isNotEmpty()) -> "Aucun favori pour ces filtres."
                 empty && starred -> "Aucun lieu en favori."
                 empty -> "Aucun lieu pour ces filtres."
                 results.size == 1 -> "1 lieu"
@@ -167,6 +197,11 @@ internal fun PlacesScreen(
             Text(subtitle, Modifier.weight(1f), color = if (empty) colors.onSurface else colors.primary,
                 style = MaterialTheme.typography.titleSmall)
             if (filtered) TextButton(onClick = { tick(); clear() }) { Text("Tout afficher") }
+            if (!map && sections.size > 1) TextButton(onClick = {
+                tick()
+                list.requestScrollToItem(0)
+                collapsed = if (allCollapsed) emptySet() else sections.map { it.key }.toSet()
+            }) { Text(if (allCollapsed) "Tout déplier" else "Tout replier") }
             if (map) IconButton(onClick = { tick(); legend = true }) {
                 Icon(Icons.Rounded.Info, "Légende des lieux", tint = colors.primary)
             }
@@ -187,11 +222,24 @@ internal fun PlacesScreen(
                             else "Essaie une autre catégorie ou modifie ta recherche.",
                             color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
-                    items(results, key = { it.mapKey }) { place ->
-                        val movement = if (motion) Modifier.animateItem(fadeInSpec = null,
-                            placementSpec = tween(260), fadeOutSpec = null) else Modifier
-                        PlaceCard(place, place.mapKey in stars, service, query, movement,
-                            { favorite(place) }, { open(place) })
+                    fun rows(entries: List<Place>) {
+                        items(entries, key = { it.mapKey }) { place ->
+                            val movement = if (motion) Modifier.animateItem(fadeInSpec = null,
+                                placementSpec = tween(260), fadeOutSpec = null) else Modifier
+                            PlaceCard(place, place.mapKey in stars, services, query, movement,
+                                { favorite(place) }, { open(place) })
+                        }
+                    }
+                    if (filtered) rows(results)
+                    for (section in sections) {
+                        val folded = section.key in collapsed
+                        stickyHeader(key = "group_${section.key}") {
+                            SectionHeader(section, folded) {
+                                tick()
+                                collapsed = if (folded) collapsed - section.key else collapsed + section.key
+                            }
+                        }
+                        if (!folded) rows(section.places)
                     }
                     item {
                         Text("Source · Carte interactive de la Ville de Blainville",
@@ -201,16 +249,17 @@ internal fun PlacesScreen(
             }
         }
     }
-    if (legend) PlaceLegend { legend = false }
-    if (selecting) PlaceFilters(places, topic, service, { selecting = false }) { group, tag ->
-        tick()
-        topic = group
-        service = tag
-        focus = null
-        selecting = false
-    }
+    if (legend) PlaceLegend(tick) { legend = false }
+    if (selecting) PlaceFilters(places, topic, services, tick, { selecting = false },
+        choose = { group ->
+            tick()
+            topic = group
+            focus = null
+            selecting = false
+        }, toggle = ::toggleService)
     details?.let { place ->
         PlaceDetails(place, store, place.mapKey in stars, tick, { favorite(place) },
+            services = services, toggle = ::toggleService,
             showMap = {
                 if (place !in results) clear()
                 map = true

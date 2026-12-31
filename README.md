@@ -1,6 +1,8 @@
 # Blainville Lieux · Essai indépendant
 
-Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux`. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v251` pour permettre la coexistence avec l’essai 2.5.0 signé avec une autre clé. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+
+La liste générale regroupe les lieux par catégorie principale, avec les favoris en haut. « Tout replier » affiche les sections. Dans une fiche, toucher une étiquette sous « Sur place » ajoute ou retire un filtre. Chaque résultat doit répondre à tous les critères choisis. On peut fermer les filtres et les légendes en les faisant glisser vers le bas.
 
 La [carte interactive de la Ville de Blainville](https://blainville.ca/carte-interactive) fournit les noms, les coordonnées et les catégories. L’extrait hors ligne du 31 décembre 2026 contient 119 points municipaux et de parcs, regroupés en 103 fiches. Les tracés et les supports à vélos isolés sont exclus. Les horaires et les coordonnées de contact sont chargés à la demande. La présence d’un équipement ne garantit pas son ouverture. Consultez **Loisirs** pour l’état des glaces et des terrains de baseball.
 
