@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
+      BL_SNAPSHOTS: ${{ github.workspace }}/build/apercus
       BL_VILLE: ${{ github.workspace }}/build/municipal
     steps:
       - uses: actions/checkout@v5
@@ -25,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Vérifier les données de la Ville si disponibles
         run: |
-          mkdir -p "$BL_VILLE"
+          mkdir -p "$BL_VILLE" "$BL_SNAPSHOTS"
           for path in api/v1/pois carte-interactive/bibliotheque-paul-mercier; do
             if curl --fail --silent --show-error --max-time 20 --proto '=https' --max-filesize 2000000 \
               "https://blainville.ca/$path" -o "$BL_VILLE/temp"; then
@@ -60,6 +61,12 @@ jobs:
                   if case.find('failure') is not None: print(case.attrib['name'],case.find('failure').get('message','')[:600])
           for key in ['tests','skipped','failures','errors']: print(key,sum(int(n.get(key,0)) for n in results))
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Apercus-Lieux
+          path: build/apercus/*.png
+          retention-days: 1
       - name: Vérifier le paquet et la signature de test
         run: |
           set -euo pipefail

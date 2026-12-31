@@ -1,5 +1,8 @@
 package com.example.loisirs
 
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,11 +49,14 @@ class PlacesTest {
         assertTrue(all.all { Camera.covers(it.world) })
         val park = all.single { it.mapTitle == "Parc Blainville" }
         assertEquals(18, park.main.id)
-        assertTrue(park.sites.last().directions != park.main.directions)
+        assertEquals(park.sites.last().directions, park.main.directions)
+        val chambery = all.single { it.mapTitle == "Parc de Chambéry" }
+        assertNotEquals(chambery.main.directions, chambery.sites.last().directions)
         assertEquals(setOf(18, 244), park.sites.map { it.id }.toSet())
-        assertTrue(43 in park.tags && 16 in park.tags)
-        assertEquals(park, all.matchingPlaces("jeux eau", PlaceTopic.PARK, 43, true, setOf("18")).single())
+        assertTrue(43 in park.tags && 18 in park.tags)
+        assertEquals(park, all.matchingPlaces("patinoire", PlaceTopic.PARK, 43, true, setOf("18")).single())
         assertTrue(all.matchingPlaces("jeux eau", null, null, true, setOf("88")).isEmpty())
+        assertEquals(5, all.matchingPlaces("jeux eau", null, null, false, emptySet()).size)
         assertEquals("88", all.matchingPlaces("bibliotheque paul", PlaceTopic.CULTURE,
             null, false, emptySet()).single().mapKey)
         assertEquals("88", all.matchingPlaces("", null, null, false, setOf("88")).first().mapKey)
@@ -68,7 +74,7 @@ class PlacesTest {
         val all = PlacesParser.parse(file.readText())
         println("Municipal Lieux • ${all.size} lieux • ${all.sumOf { it.sites.size }} repères")
         assertTrue(all.size >= 85)
-        assertTrue(all.single { it.mapKey == "18" }.tags.contains(16))
+        assertTrue(all.single { it.mapKey == "18" }.tags.contains(18))
         val library = all.single { it.mapKey == "88" }
         val detail = File(path, library.main.slug)
         if (detail.exists()) {
@@ -127,8 +133,18 @@ class PlacesTest {
         }
     }
 
+    // Optional CI snapshots contain bundled municipal data only.
+    private fun snapshot(name: String) {
+        val root = System.getenv("BL_SNAPSHOTS") ?: return
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        File(root, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun searchFavoriteOpenSheetAndLocateLibrary() {
         render(AppThemeMode.DARK)
+        snapshot("liste-sombre")
         rule.onNodeWithContentDescription("Rechercher un lieu").performClick()
         rule.onNodeWithTag("place_query").performTextInput("bibliotheque paul")
         rule.onNodeWithTag("star_88").performClick()
@@ -142,8 +158,11 @@ class PlacesTest {
         rule.onNodeWithText("Bibliothèque Paul-Mercier").assertIsDisplayed()
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun emptyCombinedFiltersKeepMapAndCanBeCleared() {
         render(AppThemeMode.LIGHT)
+        snapshot("liste-claire")
         rule.onNodeWithTag("place_filters").performClick()
         rule.onNodeWithText("Culture").performClick()
         rule.onNodeWithText("Favoris").performClick()

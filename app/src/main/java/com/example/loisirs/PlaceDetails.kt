@@ -66,7 +66,7 @@ internal fun PlaceDetails(
                 Text("Itinéraire")
             }
         }
-        for (extra in place.sites.drop(1)) {
+        for (extra in place.sites.distinctBy { it.point }.drop(1)) {
             val destination = if (43 in extra.tags) "le stationnement" else "la station vélo"
             TextButton(onClick = { tick(); openExternalUrl(context, extra.directions) }) {
                 Icon(if (43 in extra.tags) Icons.Rounded.LocalParking else Icons.Rounded.PedalBike,

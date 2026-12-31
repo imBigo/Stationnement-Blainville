@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -67,6 +68,7 @@ internal fun PlacesScreen(
     refresh: () -> Unit, tile: suspend (Tile) -> ImageBitmap?, toggle: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val tick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val manual = { if (!loading) { tick(); refresh() } }
@@ -91,7 +93,7 @@ internal fun PlacesScreen(
     val list = rememberLazyListState()
     val motion = rememberAnimationsEnabled()
     LaunchedEffect(query, topic, service, starred) { list.scrollToItem(0) }
-    fun open(place: Place) { tick(); details = place }
+    fun open(place: Place) { focusManager.clearFocus(); tick(); details = place }
     fun favorite(place: Place) {
         tick()
         if (!map && list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == place.mapKey) {
@@ -115,6 +117,7 @@ internal fun PlacesScreen(
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
             DisplayMode(Modifier.weight(1f).padding(end = 6.dp), map) {
                 tick()
+                focusManager.clearFocus()
                 map = it
                 focus = null
             }
@@ -138,7 +141,7 @@ internal fun PlacesScreen(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = filterName != null, onClick = { tick(); selecting = true },
+            FilterChip(selected = filterName != null, onClick = { focusManager.clearFocus(); tick(); selecting = true },
                 modifier = Modifier.weight(1f, fill = false).testTag("place_filters"),
                 label = { Text(filterName ?: "Catégories", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 shape = RoundedCornerShape(12.dp),

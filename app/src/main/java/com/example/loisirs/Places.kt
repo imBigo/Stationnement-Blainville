@@ -61,8 +61,11 @@ internal data class Place(val sites: List<CityPoint>) : MapTarget {
         if (17 in tags) add("canin")
         if (11 in tags) add("électrique")
         if (34 in tags) add("DEA")
-    }.joinToString(" ").normalized()
-    fun matches(words: List<String>) = words.all { it in keywords }
+    }.joinToString(" ").normalized().split(' ')
+    // Search word prefixes so “jeux eau” won't match the end of “Fontainebleau”.
+    fun matches(words: List<String>) = words.all { word ->
+        keywords.any { it.startsWith(word) || (word.length > 3 && word == it + "s") }
+    }
 }
 
 internal fun List<Place>.matchingPlaces(

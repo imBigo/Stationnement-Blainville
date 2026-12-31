@@ -136,9 +136,9 @@ fun AboutScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_stat_parking),
-                                contentDescription = stringResource(R.string.app_name),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                painter = painterResource(id = if (preview) R.drawable.ic_lieux else R.drawable.ic_stat_parking),
+                                contentDescription = stringResource(if (preview) R.string.lieux_name else R.string.app_name),
+                                tint = if (preview) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(34.dp),
                             )
                         }
@@ -146,7 +146,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = stringResource(if (preview) R.string.lieux_name else R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -169,7 +169,8 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Alertes et suivi autonome du stationnement hivernal de nuit à Blainville (15\u00A0novembre au 21\u00A0mars).",
+                            text = if (preview) "Explore les lieux et les installations de Blainville et consulte le stationnement de nuit."
+                                else "Alertes et suivi autonome du stationnement hivernal de nuit à Blainville (15\u00A0novembre au 21\u00A0mars).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

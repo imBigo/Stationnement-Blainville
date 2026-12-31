@@ -61,7 +61,6 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
             snapshot
         }
     }
-
 }
 
 internal class CityClient(baseClient: OkHttpClient) {
