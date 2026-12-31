@@ -68,7 +68,7 @@ internal fun PlaceFilters(
     }
     val available = remember(results) { results.flatMapTo(mutableSetOf()) { it.tags } }
     val visible = remember(search) { matchingServices(search) }
-    SlidingSheet("Filtres", "place_filters", tick, dismiss, footer = {
+    SlidingSheet("Filtres", "place_filters", tick, dismiss, expanded = true, footer = {
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

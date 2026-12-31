@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -58,6 +59,9 @@ internal fun MapLegend(tick: () -> Unit, dismiss: () -> Unit) {
 
 @Composable
 internal fun MapReferenceRows() {
+    LegendRow("Zoom", "Touche deux fois pour agrandir ou une fois avec deux doigts pour réduire. Au deuxième toucher, garde le doigt sur la carte et glisse pour ajuster le zoom.") {
+        Icon(Icons.Rounded.ZoomIn, null, tint = MaterialTheme.colorScheme.primary)
+    }
     LegendRow("Ma position", "Le cercle indique la précision. Le point disparaît après deux minutes ou quand tu quittes la carte.") {
         Canvas(Modifier.size(34.dp)) {
             drawCircle(PositionBlue.copy(alpha = 0.17f))

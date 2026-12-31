@@ -181,7 +181,13 @@ class RecreationUiTest {
         rule.onNodeWithTag("park_map").assertIsDisplayed()
         rule.onNodeWithContentDescription("Agrandir la carte").performClick()
         rule.onNodeWithContentDescription("Voir tous les parcs").performClick()
-        rule.onNodeWithTag("pin_parc equestre").performClick()
+        val marker = rule.onNodeWithTag("pin_parc equestre")
+        marker.performTouchInput { doubleClick() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithTag("park_details").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Voir tous les parcs").assertIsEnabled().performClick()
+        marker.performClick()
+        rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithTag("park_details").assertIsDisplayed()
         rule.onNodeWithText("Avec bandes").assertExists()
         rule.onNodeWithText("Anneau de glace").assertExists()
@@ -242,6 +248,7 @@ class RecreationUiTest {
         reset.assertIsEnabled()
         assertEquals(countAfterZoom, fetched.size)
         marker.performClick()
+        settle()
         rule.onNodeWithTag("park_details").assertIsDisplayed()
     }
 

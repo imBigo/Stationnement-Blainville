@@ -40,7 +40,15 @@ internal fun PlaceDetails(
         }
         loading = false
     }
-    SlidingSheet(site.name, "place", tick, dismiss, favorite, star) {
+    SlidingSheet(site.name, "place", tick, dismiss, favorite, star, footer = {
+        HorizontalDivider(color = colors.outlineVariant)
+        TextButton(onClick = { tick(); openExternalUrl(context, site.url) },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
+            Text("Fiche de la Ville")
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp))
+        }
+    }) {
         Text(place.topic.label, style = MaterialTheme.typography.titleSmall, color = colors.primary)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         info?.let {
@@ -82,11 +90,6 @@ internal fun PlaceDetails(
                     ServiceChip(id, label, id in services, "detail") { toggle(id) }
                 }
             }
-        }
-        TextButton(onClick = { tick(); openExternalUrl(context, site.url) }) {
-            Text("Fiche de la Ville")
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp))
         }
     }
 }

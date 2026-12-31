@@ -244,11 +244,11 @@ class PlacesTest {
             assertEquals(all.toSet(), groups.flatMap { it.items }.toSet())
             for (key in outside) {
                 val pin = groups.single { it.items.singleOrNull()?.mapKey == key }
-                val x = width / 2 + (pin.label.x - camera.center.x) * camera.worldSize
-                val y = height / 2 + (pin.label.y - camera.center.y) * camera.worldSize
+                val x = width / 2 + (pin.anchor.x - camera.center.x) * camera.worldSize
+                val y = height / 2 + (pin.anchor.y - camera.center.y) * camera.worldSize
                 assertTrue("clipped $key at $width x $height", x in 26.0..(width - 26) && y in 26.0..(height - 26))
                 for (other in groups.filterNot { it == pin }) {
-                    val gap = kotlin.math.hypot(pin.label.x - other.label.x, pin.label.y - other.label.y)
+                    val gap = kotlin.math.hypot(pin.anchor.x - other.anchor.x, pin.anchor.y - other.anchor.y)
                     assertTrue(gap * camera.worldSize >= 51.99)
                 }
             }
@@ -269,6 +269,97 @@ class PlacesTest {
         rule.onNodeWithContentDescription("Agrandir la carte").performClick()
         rule.onNodeWithContentDescription("Recentrer sur Blainville").performClick()
         checkMarkers()
+    }
+
+    @Test fun schoolAndOtherPinsNeverDriftWhenZoomingOut() {
+        val all = places
+        val outline = municipalOutline(app.resources)
+        val outside = all.filterNot { it.world.inside(outline) }.map { it.mapKey }.toSet()
+        val school = all.single { it.mapKey == "108" }
+        val ordered = anchorOrder(all, outside)
+        assertTrue(school.world.inside(outline))
+        for (step in 0..140) {
+            val camera = Camera(school.world, 10.0 + step / 20.0)
+            val groups = mapGroups(all, outside, camera, ordered)
+            assertEquals(all.size, groups.sumOf { it.items.size })
+            assertEquals(all.toSet(), groups.flatMap { it.items }.toSet())
+            for ((i, group) in groups.withIndex()) {
+                assertTrue(group.items.any { it.world == group.anchor })
+                for (other in groups.drop(i + 1)) {
+                    val gap = kotlin.math.hypot(group.anchor.x - other.anchor.x, group.anchor.y - other.anchor.y)
+                    assertTrue(gap * camera.worldSize >= 51.99)
+                }
+            }
+            val group = groups.single { school in it.items }
+            if (step == 0) assertTrue(group.items.size > 1)
+            if (step == 140) assertEquals(school.world, group.anchor)
+        }
+        val isolated = mapGroups(listOf(school), emptySet(), Camera(school.world, 10.0)).single()
+        assertEquals(school.world, isolated.anchor)
+    }
+
+    @Test fun doubleTapOnMarkerZoomsAndSingleTapStillOpensPlace() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithText("Carte").performClick()
+        val marker = rule.onNodeWithContentDescription("Parc du domaine vert")
+        val reset = rule.onNodeWithContentDescription("Recentrer sur Blainville")
+        reset.assertIsNotEnabled()
+        val before = marker.fetchSemanticsNode().boundsInRoot.center
+        marker.performTouchInput { doubleClick() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithTag("place_details").assertDoesNotExist()
+        reset.assertIsEnabled()
+        val after = marker.fetchSemanticsNode().boundsInRoot.center
+        assertTrue((after - before).getDistance() < 5f)
+        marker.performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithTag("place_details").assertIsDisplayed()
+        rule.onNodeWithText("Fiche de la Ville").assertIsDisplayed()
+    }
+
+    @Test fun twoFingerTapZoomsOutAndVerticalDoubleTapDragWorksBothWays() {
+        render(AppThemeMode.LIGHT)
+        rule.onNodeWithText("Carte").performClick()
+        val map = rule.onNodeWithTag("map_viewport")
+        val minus = rule.onNodeWithContentDescription("Réduire la carte")
+        minus.performClick()
+        minus.assertIsEnabled()
+        map.performTouchInput {
+            down(0, center - Offset(50f, 0f))
+            down(1, center + Offset(50f, 0f))
+            advanceEventTime(50)
+            up(1)
+            up(0)
+        }
+        minus.assertIsNotEnabled()
+        fun slide(sign: Float) {
+            map.performTouchInput {
+                val start = center
+                click(start)
+                advanceEventTime(90)
+                down(start)
+                moveTo(start + Offset(0f, sign * height * 0.22f), 120)
+                up()
+            }
+        }
+        slide(1f)
+        minus.assertIsEnabled()
+        slide(-1.5f)
+        minus.assertIsNotEnabled()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithTag("place_details").assertDoesNotExist()
+    }
+
+    @Test fun municipalLinkStaysOutsideTheScrollArea() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithContentDescription("Rechercher un lieu").performClick()
+        rule.onNodeWithTag("place_query").performTextInput("Montessori")
+        rule.onNodeWithTag("place_108").performClick()
+        val link = rule.onNodeWithText("Fiche de la Ville").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val sheet = rule.onNodeWithTag("place_details").fetchSemanticsNode().boundsInRoot
+        val scroll = rule.onNodeWithTag("place_scroll").fetchSemanticsNode().boundsInRoot
+        assertTrue(link.top >= scroll.bottom)
+        assertTrue(link.bottom < sheet.bottom)
     }
 
     @Test fun allServiceFiltersAreReachableAndSearchable() {

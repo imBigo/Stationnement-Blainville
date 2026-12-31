@@ -166,7 +166,7 @@ internal fun ParkDetails(
 internal fun SlidingSheet(
     title: String, tag: String, tick: () -> Unit, dismiss: () -> Unit,
     favorite: Boolean = false, star: (() -> Unit)? = null,
-    footer: (@Composable () -> Unit)? = null,
+    expanded: Boolean = false, footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -224,8 +224,9 @@ internal fun SlidingSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp)
-            .then(dismissGesture).navigationBarsPadding()
-            .then(if (footer != null) Modifier.imePadding() else Modifier)
+            .then(dismissGesture)
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.navigationBarsIgnoringVisibility)
+                .only(WindowInsetsSides.Bottom))
             .testTag("${tag}_details")) {
             Column(Modifier.fillMaxWidth().onSizeChanged { headerBottom = it.height }) {
                 Box(Modifier.fillMaxWidth().height(48.dp).testTag("${tag}_grip"),
@@ -254,7 +255,7 @@ internal fun SlidingSheet(
                 }
                 if (star == null) HorizontalDivider(color = colors.outlineVariant)
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = footer != null)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = expanded)
                 .testTag("${tag}_scroll").verticalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, top = if (star == null) 12.dp else 0.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (star == null) 0.dp else 8.dp)) {

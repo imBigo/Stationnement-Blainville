@@ -1,0 +1,6 @@
+Lieux 2.5.3 · Version d’essai
+
+• En dézoomant, les repères trop proches se regroupent sans déplacer les lieux.
+• Sur les deux cartes, touche deux fois pour agrandir ou une fois avec deux doigts pour réduire.
+• Pour ajuster le zoom à une main, garde le doigt posé au deuxième toucher et glisse.
+• Le lien vers la fiche de la Ville reste accessible au bas de chaque fiche.

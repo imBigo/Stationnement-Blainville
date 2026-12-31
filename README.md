@@ -1,10 +1,10 @@
 # Blainville Lieux · Essai indépendant
 
-Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v252` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v253` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
 
 La liste générale regroupe les lieux par catégorie principale, avec les favoris en haut. « Tout replier » affiche les sections. Dans une fiche, toucher une étiquette sous « Sur place » ajoute ou retire un filtre. Chaque résultat doit répondre à tous les critères choisis. On peut fermer les filtres et les légendes en les faisant glisser vers le bas.
 
-La carte cadre aussi les lieux hors de la limite approximative de Blainville. Ces repères restent individuels, même en vue d’ensemble. « Légende » est à côté de « Favoris », comme dans **Loisirs**.
+La carte cadre aussi les lieux hors de la limite approximative de Blainville. En vue d’ensemble, les lieux extérieurs ont la priorité. Au dézoom, les repères trop proches se regroupent sur un lieu réel. Touche deux fois pour agrandir la carte, ou une fois avec deux doigts pour réduire le zoom. Pour ajuster le zoom à une main, garde le doigt posé au deuxième toucher et glisse vers le bas pour agrandir ou vers le haut pour réduire. « Légende » est à côté de « Favoris », comme dans **Loisirs**.
 
 Dans **Filtres**, choisis un type de lieu ou explore les six sections d’activités et de services. La recherche accepte les mots sans accents. Le bouton du bas indique le nombre de résultats, en tenant compte de la recherche de lieux et des favoris. Fermer sans confirmer conserve les filtres précédents.
 

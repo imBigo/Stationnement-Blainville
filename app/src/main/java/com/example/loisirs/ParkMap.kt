@@ -3,11 +3,6 @@ package com.example.loisirs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,12 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -73,39 +65,6 @@ internal fun <T : MapTarget> clusters(pins: List<T>, camera: Camera): List<List<
         centers.add(center)
     }
     return groups
-}
-
-// Observe before clickable pins. Claim the sequence at the second finger (no pinch
-// slop), or once one finger actually pans. A stationary single tap reaches the pin.
-private fun Modifier.mapGestures(
-    pxPerDp: Double,
-    transform: (Double, Double, Double, Double, Double) -> Unit,
-) = pointerInput(pxPerDp) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        var travel = Offset.Zero
-        var claimed = false
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val pan = event.calculatePan()
-            travel += pan
-            if (!claimed) {
-                claimed = event.changes.count { it.pressed || it.previousPressed } > 1 ||
-                    travel.getDistance() > viewConfiguration.touchSlop
-            }
-            if (claimed) {
-                val scale = event.calculateZoom()
-                val focus = event.calculateCentroid(useCurrent = false)
-                if (focus != Offset.Unspecified && scale.isFinite() && scale > 0f &&
-                    (scale != 1f || pan != Offset.Zero)) {
-                    transform(pan.x / pxPerDp, pan.y / pxPerDp, scale.toDouble(),
-                        (focus.x - size.width / 2f) / pxPerDp,
-                        (focus.y - size.height / 2f) / pxPerDp)
-                }
-                event.changes.forEach { it.consume() }
-            }
-        } while (event.changes.any { it.pressed })
-    }
 }
 
 @Composable
@@ -172,43 +131,33 @@ internal fun <T : MapTarget> CityMap(
             }
         }
         val current = camera
-        val layers = remember(pins, outside, current.zoom) { mapGroups(pins, outside, current) }
+        val ordered = remember(pins, outside) { anchorOrder(pins, outside) }
+        val layers = remember(ordered, current.zoom) { mapGroups(pins, outside, current, ordered) }
+        val scope = rememberCoroutineScope()
+        val taps = remember(pins, width, height) { MapTaps(scope) }
+        DisposableEffect(taps) { onDispose { taps.cancel() } }
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
                 .testTag("map_viewport")
-                .mapGestures(density) { dx, dy, scale, x, y ->
+                .mapGestures(taps, tick) { dx, dy, scale, x, y ->
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
                 BaseMap(current, width, height, fetchTile, tick)
                 MapOverlay(current, outline, fix)
-                // A tightly spaced pair at street level may need a short leader
-                // from a displaced single icon back to its exact geographic point.
-                Canvas(Modifier.matchParentSize()) {
-                    val scale = current.worldSize * density
-                    fun project(p: World) = Offset(center.x + ((p.x - current.center.x) * scale).toFloat(),
-                        center.y + ((p.y - current.center.y) * scale).toFloat())
-                    for ((items, anchor, label) in layers) {
-                        if (items.size > 1 || anchor == label) continue
-                        val start = project(anchor)
-                        val end = project(label)
-                        if ((end - start).getDistance() < 18.dp.toPx()) continue
-                        drawLine(Color.White, start, end, 4.dp.toPx())
-                        drawLine(Color(0xFF203952), start, end, 2.dp.toPx())
-                        drawCircle(Color.White, 4.dp.toPx(), start)
-                        drawCircle(Color(0xFF203952), 2.5.dp.toPx(), start)
-                    }
-                }
-                for ((cluster, point, label) in layers) {
-                    val x = width / 2 + (label.x - current.center.x) * current.worldSize
-                    val y = height / 2 + (label.y - current.center.y) * current.worldSize
+                for ((cluster, anchor) in layers) {
+                    val x = width / 2 + (anchor.x - current.center.x) * current.worldSize
+                    val y = height / 2 + (anchor.y - current.center.y) * current.worldSize
                     if (x !in -26.0..width + 26 || y !in -26.0..height + 26) continue
                     marker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
                         ((y - 26) * density).roundToInt()) }, cluster) {
-                        if (cluster.size > 1) {
-                            tick()
-                            if (current.zoom >= 17.0 || cluster.all { it.world == point }) nearby = cluster
-                            else camera = Camera(point, min(17.0, current.zoom + 1.5))
-                        } else open(cluster.first())
+                        taps.activate {
+                            if (camera != current) return@activate
+                            if (cluster.size > 1) {
+                                tick()
+                                if (current.zoom >= 17.0 || cluster.all { it.world == anchor }) nearby = cluster
+                                else camera = Camera(cluster.midpoint(), min(17.0, current.zoom + 1.5))
+                            } else open(cluster.first())
+                        }
                     }
                 }
                 fix?.let { PositionDot(current, it) }

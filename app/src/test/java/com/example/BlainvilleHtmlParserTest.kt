@@ -2,6 +2,9 @@ package com.example
 
 import com.example.data.parser.BlainvilleHtmlParser
 import com.example.domain.ParkingStatus
+import org.jsoup.Jsoup
+import java.io.File
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -13,6 +16,30 @@ import java.time.LocalDate
 class BlainvilleHtmlParserTest {
 
     private val parser = BlainvilleHtmlParser()
+
+    @Test
+    fun liveParkingCalendarWhenAvailable() {
+        val path = System.getenv("BL_VILLE") ?: return
+        val file = File(path, "stationnement-nuit")
+        if (!file.exists()) return
+        val html = file.readText()
+        val reference = LocalDate.now(ZoneId.of("America/Toronto"))
+        val result = parser.parse(html, reference)
+        val document = Jsoup.parse(html)
+        val feeds = document.select("link[rel~=alternate][type], a[type]").filter {
+            val type = it.attr("type")
+            listOf("json", "rss", "atom", "csv").any { format -> type.contains(format, ignoreCase = true) }
+        }
+        println("Municipal Stationnement • ${result.rows.size} dates HTML • ${result.warnings.size} avertissements • " +
+            "flux alternatifs : ${feeds.map { it.attr("href") }}")
+        // The calendar can be empty in summer or at the start of a season.
+        if (result.rows.isEmpty() && !document.text().contains("Calendrier récapitulatif")) return
+        assertTrue(result.foundCalendarTable)
+        assertTrue(result.warnings.toString(), result.warnings.isEmpty())
+        val newest = result.rows.firstOrNull() ?: return
+        println("Municipal Stationnement • dernière date : ${newest.date} • ${newest.status}")
+        assertNull(parser.findStatusForDate(result.rows, newest.date.plusDays(1)))
+    }
 
     @Test
     fun `municipal header with overnight hours produces no date warning`() {
