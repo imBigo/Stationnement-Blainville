@@ -161,7 +161,7 @@ internal fun ParkDetails(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SlidingSheet(
     title: String, tag: String, tick: () -> Unit, dismiss: () -> Unit,

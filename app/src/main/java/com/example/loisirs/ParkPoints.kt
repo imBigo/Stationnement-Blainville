@@ -59,7 +59,7 @@ internal data class Camera(val center: World, val zoom: Double) {
             val top = points.minOf { it.y }
             val bottom = points.maxOf { it.y }
             val availableWidth = width - if (overview) 60.0 else 96.0
-            val availableHeight = height - if (overview) 64.0 else 118.0
+            val availableHeight = height - if (overview) 56.0 else 118.0
             val size = min(availableWidth.coerceAtLeast(1.0) / (right - left),
                 availableHeight.coerceAtLeast(1.0) / (bottom - top))
             return Camera(World((left + right) / 2, (top + bottom) / 2),

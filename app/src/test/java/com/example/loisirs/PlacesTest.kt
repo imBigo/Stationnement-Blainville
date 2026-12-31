@@ -237,7 +237,7 @@ class PlacesTest {
         val outline = municipalOutline(app.resources)
         val outside = all.filterNot { it.world.inside(outline) }.map { it.mapKey }.toSet()
         assertEquals(setOf("92", "125", "243"), outside)
-        for ((width, height) in listOf(378.0 to 543.0, 328.0 to 420.0, 288.0 to 298.0, 328.0 to 235.0)) {
+        for ((width, height) in listOf(378.0 to 543.0, 328.0 to 420.0, 288.0 to 298.0, 328.0 to 235.0, 275.0 to 225.0)) {
             val camera = Camera.fit(outline + all.map { it.world }, width, height, overview = true)
             val groups = mapGroups(all, outside, camera)
             assertEquals(all.size, groups.sumOf { it.items.size })
