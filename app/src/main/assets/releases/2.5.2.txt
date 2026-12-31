@@ -1,0 +1,6 @@
+Lieux 2.5.2 · Version d’essai
+
+• Les lieux hors du contour de Blainville ont chacun leur repère, dès l’ouverture de la carte et au recentrage.
+• Le bouton Légende est à côté des favoris, comme dans Loisirs.
+• Dans Filtres, explore six sections ou cherche directement une activité ou un service.
+• Combine plusieurs critères et vois combien de lieux correspondent avant de confirmer. Ferme le panneau pour annuler tes changements.

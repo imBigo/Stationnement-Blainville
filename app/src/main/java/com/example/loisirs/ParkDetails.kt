@@ -166,6 +166,7 @@ internal fun ParkDetails(
 internal fun SlidingSheet(
     title: String, tag: String, tick: () -> Unit, dismiss: () -> Unit,
     favorite: Boolean = false, star: (() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -224,6 +225,7 @@ internal fun SlidingSheet(
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp)
             .then(dismissGesture).navigationBarsPadding()
+            .then(if (footer != null) Modifier.imePadding() else Modifier)
             .testTag("${tag}_details")) {
             Column(Modifier.fillMaxWidth().onSizeChanged { headerBottom = it.height }) {
                 Box(Modifier.fillMaxWidth().height(48.dp).testTag("${tag}_grip"),
@@ -252,12 +254,13 @@ internal fun SlidingSheet(
                 }
                 if (star == null) HorizontalDivider(color = colors.outlineVariant)
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = footer != null)
                 .testTag("${tag}_scroll").verticalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, top = if (star == null) 12.dp else 0.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (star == null) 0.dp else 8.dp)) {
                 content()
             }
+            footer?.invoke()
         }
     }
 }

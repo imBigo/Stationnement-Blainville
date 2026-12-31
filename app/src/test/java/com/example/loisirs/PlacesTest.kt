@@ -150,14 +150,15 @@ class PlacesTest {
     @Test fun emptyCombinedFiltersKeepMapAndCanBeCleared() {
         render(AppThemeMode.LIGHT)
         rule.onNodeWithTag("place_filters").performClick()
-        rule.onNodeWithText("Culture").performClick()
+        rule.onNodeWithTag("category_CULTURE").performClick()
+        rule.onNodeWithTag("apply_place_filters").performClick()
         rule.onNodeWithText("Favoris").performClick()
         rule.onNodeWithText("Aucun favori pour ces filtres.").assertIsDisplayed()
         rule.onNodeWithText("Carte").performClick()
         rule.onNodeWithTag("map_viewport").assertIsDisplayed()
         rule.onNodeWithText("Tout afficher").performClick()
         rule.onNodeWithText("À découvrir · 103 lieux").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Légende des lieux").performClick()
+        rule.onNodeWithText("Légende").performClick()
         rule.onNodeWithText("Légende des lieux").assertIsDisplayed()
     }
     @Test fun sectionsAreUniqueAndAccessServicesRemainSearchable() {
@@ -206,7 +207,10 @@ class PlacesTest {
         rule.onNodeWithTag("place_89").assertIsDisplayed()
         rule.onNodeWithTag("place_filters").performClick()
         rule.onNodeWithText("Mobilité").assertDoesNotExist()
+        rule.onNodeWithTag("group_access").performScrollTo().performClick()
         rule.onNodeWithTag("filter_tag_69").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("group_sports").performScrollTo().performClick()
+        rule.onNodeWithTag("category_all").performScrollTo()
         // The bike chip fits without scrolling on some displays. Move through the body
         // first so a downward swipe really scrolls back instead of dismissing from the top.
         val body = rule.onNodeWithTag("place_filters_scroll")
@@ -222,10 +226,92 @@ class PlacesTest {
         rule.onNodeWithTag("place_filters_details").assertIsDisplayed()
         swipeHeader("place_filters")
         rule.onNodeWithText("Carte").performClick()
-        rule.onNodeWithContentDescription("Légende des lieux").performClick()
+        rule.onNodeWithText("Légende").performClick()
         rule.onNodeWithText("Limite approximative de Blainville").performScrollTo().assertIsDisplayed()
         swipeHeader("places_legend")
         rule.onNodeWithTag("map_viewport").assertIsDisplayed()
+    }
+
+    @Test fun outsideSitesRemainSeparateAcrossViewportSizes() {
+        val all = places
+        val outline = municipalOutline(app.resources)
+        val outside = all.filterNot { it.world.inside(outline) }.map { it.mapKey }.toSet()
+        assertEquals(setOf("92", "125", "243"), outside)
+        for ((width, height) in listOf(378.0 to 543.0, 328.0 to 420.0, 288.0 to 298.0, 328.0 to 235.0)) {
+            val camera = Camera.fit(outline + all.map { it.world }, width, height, overview = true)
+            val groups = mapGroups(all, outside, camera)
+            assertEquals(all.size, groups.sumOf { it.items.size })
+            assertEquals(all.toSet(), groups.flatMap { it.items }.toSet())
+            for (key in outside) {
+                val pin = groups.single { it.items.singleOrNull()?.mapKey == key }
+                val x = width / 2 + (pin.label.x - camera.center.x) * camera.worldSize
+                val y = height / 2 + (pin.label.y - camera.center.y) * camera.worldSize
+                assertTrue("clipped $key at $width x $height", x in 26.0..(width - 26) && y in 26.0..(height - 26))
+                for (other in groups.filterNot { it == pin }) {
+                    val gap = kotlin.math.hypot(pin.label.x - other.label.x, pin.label.y - other.label.y)
+                    assertTrue(gap * camera.worldSize >= 51.99)
+                }
+            }
+        }
+    }
+
+    @Test fun overviewAndRecenterShowAllOutsideSites() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithText("Carte").performClick()
+        fun checkMarkers() {
+            for (title in listOf("Parc du domaine vert", "Stade d’athlétisme Richard-Garneau",
+                "Centre d’excellence Sports Rousseau")) {
+                rule.onNodeWithContentDescription(title).assertIsDisplayed()
+            }
+        }
+        rule.onNodeWithTag("map_legend").assertTextEquals("Légende")
+        checkMarkers()
+        rule.onNodeWithContentDescription("Agrandir la carte").performClick()
+        rule.onNodeWithContentDescription("Recentrer sur Blainville").performClick()
+        checkMarkers()
+    }
+
+    @Test fun allServiceFiltersAreReachableAndSearchable() {
+        val ids = ServiceGroup.entries.flatMap { it.ids }
+        assertEquals(amenities.keys, ids.toSet())
+        assertEquals(amenities.size, ids.size)
+        assertEquals(setOf(34), matchingServices("defibrillateur"))
+        assertEquals(setOf(16), matchingServices("jeux eau"))
+        assertEquals(setOf(11), matchingServices("electrique"))
+    }
+
+    @Test fun editSeveralFiltersWithLiveCountAndCancelChanges() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithTag("place_filters").performClick()
+        rule.onNodeWithTag("filter_tag_34").assertDoesNotExist()
+        val search = rule.onNodeWithTag("service_search")
+        search.performTextInput("defibrillateur")
+        rule.onNodeWithTag("filter_tag_34").performScrollTo().performClick()
+        rule.onNodeWithTag("apply_place_filters").assertTextEquals("Voir les 21 lieux")
+        search.performTextReplacement("incendie")
+        rule.onNodeWithTag("filter_tag_28").performScrollTo().performClick()
+        rule.onNodeWithTag("apply_place_filters").assertTextEquals("Voir les 3 lieux").performClick()
+        rule.onNodeWithText("3 lieux").assertIsDisplayed()
+        rule.onNodeWithTag("place_filters").performClick()
+        rule.onNodeWithText("Effacer").performClick()
+        rule.onNodeWithTag("apply_place_filters").assertTextEquals("Voir les 103 lieux")
+        swipeHeader("place_filters")
+        rule.onNodeWithText("3 lieux").assertIsDisplayed()
+    }
+
+    @Test fun filterCountUsesActiveSearchAndFavorites() {
+        render(AppThemeMode.LIGHT)
+        rule.onNodeWithContentDescription("Rechercher un lieu").performClick()
+        rule.onNodeWithTag("place_query").performTextInput("caserne")
+        rule.onNodeWithTag("star_89").performClick()
+        rule.onNodeWithText("Favoris").performClick()
+        rule.onNodeWithTag("place_filters").performClick()
+        rule.onNodeWithTag("category_SERVICES").performClick()
+        rule.onNodeWithTag("category_CULTURE").assertIsNotEnabled()
+        rule.onNodeWithTag("apply_place_filters").assertTextEquals("Voir le lieu").performClick()
+        rule.onNodeWithTag("active_topic").performClick()
+        rule.onNodeWithTag("place_89").assertIsDisplayed()
+        rule.onNodeWithText("1 lieu").assertIsDisplayed()
     }
 
     private fun swipeHeader(id: String) {

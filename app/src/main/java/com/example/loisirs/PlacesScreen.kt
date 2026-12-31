@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.rememberAnimationsEnabled
 import kotlinx.coroutines.CancellationException
@@ -63,7 +62,7 @@ internal fun PlacesRoute(client: OkHttpClient) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PlacesScreen(
     directory: Directory?, loading: Boolean, failed: Boolean, stars: Set<String>, store: PlacesStore,
@@ -158,24 +157,30 @@ internal fun PlacesScreen(
                 shape = RoundedCornerShape(18.dp))
             LaunchedEffect(Unit) { keyboard.requestFocus() }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = filterName != null, onClick = { focusManager.clearFocus(); tick(); selecting = true },
-                modifier = Modifier.weight(1f, fill = false).testTag("place_filters"),
-                label = { Text(filterName ?: "Catégories", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        val filterCount = services.size + if (topic != null) 1 else 0
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FilterChip(selected = filterCount > 0, onClick = { focusManager.clearFocus(); tick(); selecting = true },
+                modifier = Modifier.testTag("place_filters"),
+                label = { Text(if (filterCount == 0) "Filtres" else "Filtres · $filterCount") },
                 shape = RoundedCornerShape(12.dp),
-                leadingIcon = { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp)) },
-                trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
+                leadingIcon = { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp)) })
             FilterButton(starred, favoriteColor(), "Favoris", true) {
                 tick(); starred = !starred; focus = null
             }
+            if (map) MapLegendButton { tick(); legend = true }
         }
-        if (services.isNotEmpty()) {
+        if (filterCount > 0) {
             // Stay one row high even when several tags are active on the map.
             val row = rememberLazyListState()
-            LaunchedEffect(services) { row.scrollToItem(0) }
+            LaunchedEffect(topic, services) { row.scrollToItem(0) }
             LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth().testTag("active_services")) {
+                if (filterName != null) item(key = "topic") {
+                    FilterChip(selected = true, onClick = { tick(); topic = null; focus = null },
+                        modifier = Modifier.testTag("active_topic"), shape = RoundedCornerShape(12.dp),
+                        label = { Text(filterName) },
+                        trailingIcon = { Icon(Icons.Rounded.Close, "Retirer le filtre $filterName", Modifier.size(16.dp)) })
+                }
                 items(services.toList().asReversed(), key = { it }) { id ->
                     ServiceChip(id, amenities.getValue(id), true, "active") { toggleService(id) }
                 }
@@ -202,9 +207,6 @@ internal fun PlacesScreen(
                 list.requestScrollToItem(0)
                 collapsed = if (allCollapsed) emptySet() else sections.map { it.key }.toSet()
             }) { Text(if (allCollapsed) "Tout déplier" else "Tout replier") }
-            if (map) IconButton(onClick = { tick(); legend = true }) {
-                Icon(Icons.Rounded.Info, "Légende des lieux", tint = colors.primary)
-            }
         }
         if (map) {
             CityMap(results.ifEmpty { places }, focus, request, tile, tick, ::open,
@@ -250,13 +252,18 @@ internal fun PlacesScreen(
         }
     }
     if (legend) PlaceLegend(tick) { legend = false }
-    if (selecting) PlaceFilters(places, topic, services, tick, { selecting = false },
-        choose = { group ->
+    if (selecting) {
+        val candidates = remember(places, query, starred, stars) {
+            places.matchingPlaces(query, null, emptySet(), starred, stars)
+        }
+        PlaceFilters(candidates, topic, services, tick, { selecting = false }) { group, tags ->
             tick()
             topic = group
+            services = tags
             focus = null
             selecting = false
-        }, toggle = ::toggleService)
+        }
+    }
     details?.let { place ->
         PlaceDetails(place, store, place.mapKey in stars, tick, { favorite(place) },
             services = services, toggle = ::toggleService,

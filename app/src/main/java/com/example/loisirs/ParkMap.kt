@@ -154,7 +154,12 @@ internal fun <T : MapTarget> CityMap(
         val width = constraints.maxWidth / density
         val height = (constraints.maxHeight / density - 48).coerceAtLeast(1.0)
         val positions = remember(pins) { pins.map { it.world }.sortedBy { it.x } }
-        val initial = remember(outline, width, height) { Camera.fit(outline, width, height, overview = true) }
+        val outside = remember(pins, outline) {
+            pins.filterNot { it.world.inside(outline) }.mapTo(mutableSetOf()) { it.mapKey }
+        }
+        val initial = remember(outline, positions, width, height) {
+            Camera.fit(outline + positions, width, height, overview = true)
+        }
         // Empty filters retain the camera and context markers. Non-empty results can be framed.
         var camera by remember { mutableStateOf(initial) }
         LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height) {
@@ -167,7 +172,7 @@ internal fun <T : MapTarget> CityMap(
             }
         }
         val current = camera
-        val layers = remember(pins, current.zoom) { clusters(pins, current) }
+        val layers = remember(pins, outside, current.zoom) { mapGroups(pins, outside, current) }
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
                 .testTag("map_viewport")
@@ -176,10 +181,26 @@ internal fun <T : MapTarget> CityMap(
                 }) {
                 BaseMap(current, width, height, fetchTile, tick)
                 MapOverlay(current, outline, fix)
-                for (cluster in layers) {
-                    val point = cluster.midpoint()
-                    val x = width / 2 + (point.x - current.center.x) * current.worldSize
-                    val y = height / 2 + (point.y - current.center.y) * current.worldSize
+                // A tightly spaced pair at street level may need a short leader
+                // from a displaced single icon back to its exact geographic point.
+                Canvas(Modifier.matchParentSize()) {
+                    val scale = current.worldSize * density
+                    fun project(p: World) = Offset(center.x + ((p.x - current.center.x) * scale).toFloat(),
+                        center.y + ((p.y - current.center.y) * scale).toFloat())
+                    for ((items, anchor, label) in layers) {
+                        if (items.size > 1 || anchor == label) continue
+                        val start = project(anchor)
+                        val end = project(label)
+                        if ((end - start).getDistance() < 18.dp.toPx()) continue
+                        drawLine(Color.White, start, end, 4.dp.toPx())
+                        drawLine(Color(0xFF203952), start, end, 2.dp.toPx())
+                        drawCircle(Color.White, 4.dp.toPx(), start)
+                        drawCircle(Color(0xFF203952), 2.5.dp.toPx(), start)
+                    }
+                }
+                for ((cluster, point, label) in layers) {
+                    val x = width / 2 + (label.x - current.center.x) * current.worldSize
+                    val y = height / 2 + (label.y - current.center.y) * current.worldSize
                     if (x !in -26.0..width + 26 || y !in -26.0..height + 26) continue
                     marker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
                         ((y - 26) * density).roundToInt()) }, cluster) {

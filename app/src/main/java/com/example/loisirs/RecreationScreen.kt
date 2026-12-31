@@ -248,14 +248,7 @@ internal fun RecreationScreen(
             }
             if (map) {
                 var legend by remember { mutableStateOf(false) }
-                TextButton(
-                    onClick = { tick(); legend = true }, modifier = Modifier.testTag("map_legend"),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                ) {
-                    Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Légende")
-                }
+                MapLegendButton { tick(); legend = true }
                 if (legend) MapLegend(tick) { legend = false }
             }
         }
@@ -342,6 +335,16 @@ internal fun RecreationScreen(
             now.toLocalDate(), item.parkKey in stars, tick, { star(item.parkKey) },
             showMap = { focus = item.parkKey; focusRequest++; map = true; details = null },
             dismiss = { details = null })
+    }
+}
+
+@Composable
+internal fun MapLegendButton(open: () -> Unit) {
+    TextButton(onClick = open, modifier = Modifier.testTag("map_legend"),
+        contentPadding = PaddingValues(horizontal = 6.dp)) {
+        Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Légende")
     }
 }
 

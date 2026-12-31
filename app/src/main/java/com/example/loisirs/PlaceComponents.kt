@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private val PlaceTopic.icon get() = when (this) {
+internal val PlaceTopic.icon get() = when (this) {
     PlaceTopic.PARK -> Icons.Rounded.Park
     PlaceTopic.CULTURE -> Icons.Rounded.Museum
     PlaceTopic.SPORT -> Icons.Rounded.SportsBasketball
@@ -33,7 +32,7 @@ private val PlaceTopic.icon get() = when (this) {
     PlaceTopic.SCHOOL -> Icons.Rounded.School
 }
 
-private fun PlaceTopic.color(dark: Boolean) = when (this) {
+internal fun PlaceTopic.color(dark: Boolean) = when (this) {
     PlaceTopic.PARK -> if (dark) Color(0xFF73DEB4) else Color(0xFF116B52)
     PlaceTopic.CULTURE -> if (dark) Color(0xFFD3AAFF) else Color(0xFF7545A2)
     PlaceTopic.SPORT -> if (dark) Color(0xFFFFB87D) else Color(0xFF984607)
@@ -85,55 +84,10 @@ internal fun PlaceCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlaceFilters(
-    places: List<Place>, topic: PlaceTopic?, services: Set<Int>, tick: () -> Unit,
-    dismiss: () -> Unit, choose: (PlaceTopic?) -> Unit, toggle: (Int) -> Unit,
-) {
-    val counts = remember(places) { places.flatMap { it.tags }.groupingBy { it }.eachCount() }
-    SlidingSheet("Explorer par catégorie", "place_filters", tick, dismiss) {
-        for (group in listOf(null) + PlaceTopic.entries) {
-            val selected = group == topic
-            val count = places.count { (group == null || group in it.topics) && it.tags.containsAll(services) }
-            if (count == 0 && group != null && !selected) continue
-            Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
-                choose(group)
-            }.heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (group != null) TopicIcon(group) else Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary)
-                }
-                Text(group?.label ?: if (services.isEmpty()) "Tous les lieux" else "Toutes les catégories", Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall)
-                Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
-                RadioButton(selected, onClick = null)
-            }
-        }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        Text("Choisis un ou plusieurs critères. Les lieux affichés doivent tous les respecter.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for ((title, ids) in listOf(
-            "Stationnement, recharge et vélo" to accessServices,
-            "Activités et services" to (amenities.keys - accessServices),
-        )) {
-            Text(title, Modifier.padding(top = 14.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (id in ids) {
-                    if (id in counts || id in services) {
-                        ServiceChip(id, amenities.getValue(id), id in services, "filter") { toggle(id) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ServiceChip(id: Int, label: String, selected: Boolean, source: String, toggle: () -> Unit) {
-    FilterChip(selected = selected, onClick = toggle,
+internal fun ServiceChip(id: Int, label: String, selected: Boolean, source: String,
+    enabled: Boolean = true, toggle: () -> Unit) {
+    FilterChip(selected = selected, onClick = toggle, enabled = enabled,
         modifier = Modifier.testTag("${source}_tag_$id"),
         label = { Text(label) }, shape = RoundedCornerShape(12.dp),
         leadingIcon = if (selected) {
