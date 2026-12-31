@@ -2,6 +2,7 @@ package com.example.loisirs
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -206,7 +207,18 @@ class PlacesTest {
         rule.onNodeWithTag("place_filters").performClick()
         rule.onNodeWithText("Mobilité").assertDoesNotExist()
         rule.onNodeWithTag("filter_tag_69").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("place_filters_scroll").performTouchInput { swipeDown(durationMillis = 400) }
+        // The bike chip fits without scrolling on some displays. Move through the body
+        // first so a downward swipe really scrolls back instead of dismissing from the top.
+        val body = rule.onNodeWithTag("place_filters_scroll")
+        body.performTouchInput {
+            swipe(center, center - Offset(0f, height * 0.26f), 800)
+        }
+        rule.waitForIdle()
+        val axis = SemanticsProperties.VerticalScrollAxisRange
+        assertTrue(body.fetchSemanticsNode().config[axis].value() > 0f)
+        body.performTouchInput { swipeDown(durationMillis = 400) }
+        rule.waitForIdle()
+        assertEquals(0f, body.fetchSemanticsNode().config[axis].value(), 1f)
         rule.onNodeWithTag("place_filters_details").assertIsDisplayed()
         swipeHeader("place_filters")
         rule.onNodeWithText("Carte").performClick()
