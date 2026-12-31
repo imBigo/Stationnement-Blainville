@@ -108,14 +108,16 @@ class NotificationDecisionEngineTest {
     @Test
     fun `french notification templates include applicable date range and street side`() {
         val oddContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.AUTHORIZED_ODD)
-        assertEquals("🟢 Côté IMPAIR · Autorisé", oddContent.title)
+        assertEquals("Côté IMPAIR", oddContent.title)
+        assertEquals("🟢 Autorisé", oddContent.shortBody)
         assertTrue(oddContent.bigTextBody.contains("du 22 au 23 décembre"))
         assertTrue(oddContent.bigTextBody.contains("Adresses impaires seulement"))
 
         val partialContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.PARTIALLY_AUTHORIZED_EVEN)
-        assertEquals("🟡 Côté PAIR · Restrictions", partialContent.title)
+        assertEquals("Côté PAIR", partialContent.title)
+        assertEquals("🟡 Autorisé sauf certaines rues", partialContent.shortBody)
         assertTrue(partialContent.bigTextBody.contains("Adresses paires seulement"))
-        assertTrue(partialContent.bigTextBody.contains("Certaines rues sont exclues"))
+        assertEquals("Voir les restrictions", partialContent.actionLabel)
 
         val prohibitedContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.PROHIBITED)
         assertTrue(prohibitedContent.title.contains("Stationnement interdit"))
@@ -123,7 +125,7 @@ class NotificationDecisionEngineTest {
     }
 
     @Test
-    fun `official side leads the title regardless of the date and restrictions stay visible`() {
+    fun `official side stays neutral and the status starts both compact and expanded alerts`() {
         for ((status, side) in listOf(
             ParkingStatus.AUTHORIZED_EVEN to "PAIR",
             ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "PAIR",
@@ -133,12 +135,18 @@ class NotificationDecisionEngineTest {
             val day = if (side == "PAIR") dec23 else dec23.minusDays(1)
             val update = ParkingNotificationManager.buildContent(day, status, isUpdate = true)
             val endings = if (side == "PAIR") "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
-            val expected = if (status.isPartiallyAuthorized) "🟡 Côté $side · Restrictions" else "🟢 Côté $side · Autorisé"
-            assertEquals("$expected [Mise à jour]", update.title)
-            assertTrue(update.bigTextBody.contains(endings))
-            assertEquals(status.isPartiallyAuthorized, update.shortBody.startsWith("Certaines rues sont exclues"))
+            val expectedStatus = if (status.isPartiallyAuthorized) "🟡 Autorisé sauf certaines rues" else "🟢 Autorisé"
+            val regular = ParkingNotificationManager.buildContent(day, status)
             val test = ParkingNotificationManager.buildContent(day, status, isTest = true)
-            assertEquals("[Test] $expected", test.title)
+            assertEquals("Côté $side", regular.title)
+            assertEquals("Côté $side [Mise à jour]", update.title)
+            assertEquals("[Test] Côté $side", test.title)
+            for (alert in listOf(regular, update, test)) {
+                assertEquals(expectedStatus, alert.shortBody)
+                assertEquals(expectedStatus, alert.bigTextBody.lineSequence().first())
+                assertTrue(alert.bigTextBody.contains(endings))
+                assertTrue(alert.bigTextBody.contains("De minuit à 7 h"))
+            }
         }
     }
 

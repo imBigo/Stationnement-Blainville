@@ -284,14 +284,13 @@ class ParkingNotificationManager(private val context: Context) {
                     val addresses = if (status.isEvenSide) "Adresses paires seulement" else "Adresses impaires seulement"
                     val endings = if (status.isEvenSide) "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
                     val partial = status.isPartiallyAuthorized
-                    val label = if (partial) "🟡 Côté $side · Restrictions" else "🟢 Côté $side · Autorisé"
-                    val summary = if (partial) "Certaines rues sont exclues" else addresses
+                    val statusLine = if (partial) "🟡 Autorisé sauf certaines rues" else "🟢 Autorisé"
                     NotificationContent(
-                        title = "$prefix$label$change",
-                        shortBody = "$summary · ${BlainvilleTimeRules.formatCompactNightRangeFr(targetDate)} · 0 h à 7 h",
+                        title = "${prefix}Côté $side$change",
+                        shortBody = statusLine,
                         bigTextBody = buildString {
-                            if (partial) append("Certaines rues sont exclues. Vérifie les restrictions.\n")
-                            append("$addresses · Finissant par $endings.\n")
+                            appendLine(statusLine)
+                            appendLine("$addresses · Finissant par $endings.")
                             append("Nuit $range · De minuit à 7 h")
                         },
                         actionLabel = if (partial) "Voir les restrictions" else "Site officiel",

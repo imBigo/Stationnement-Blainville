@@ -1,3 +1,3 @@
 • Stationnement s’ouvre au démarrage. Touche l’aperçu des sept dernières nuits pour consulter tout l’historique.
-• Les alertes Android et iPhone indiquent le côté PAIR ou IMPAIR dans le titre et signalent les restrictions. Le détail rappelle les derniers chiffres des adresses.
+• Sur Android et iPhone, le titre indique le côté PAIR ou IMPAIR. La ligne suivante affiche le statut en vert ou en jaune si certaines rues sont exclues. Le détail rappelle les derniers chiffres des adresses.
 • Explorer regroupe les lieux, les patinoires et le baseball. Passe d’une section à l’autre en gardant la carte ou la liste.

@@ -186,15 +186,16 @@ class BarkNotificationTest {
 
         val sampleReq = BarkPushRequest(
             deviceKey = "MockDeviceKey12345",
-            title = "🟢 Stationnement autorisé",
-            body = "Cette nuit, du 22 au 23 décembre\nAdresses impaires seulement\nDe minuit à 7 h",
+            title = "Côté IMPAIR",
+            body = "🟢 Autorisé\nAdresses impaires seulement\nNuit du 22 au 23 décembre · De minuit à 7 h",
             group = "Stationnement Blainville",
             sound = "minuet",
             url = "https://blainville.ca/services/environnement-et-voirie/stationnement-nuit",
         )
         val json = BarkApiClient.buildPayloadJson(sampleReq)
         assertEquals("MockDeviceKey12345", json.getString("device_key"))
-        assertEquals("🟢 Stationnement autorisé", json.getString("title"))
+        assertEquals("Côté IMPAIR", json.getString("title"))
+        assertEquals(sampleReq.body, json.getString("body"))
         assertEquals("Stationnement Blainville", json.getString("group"))
         assertEquals("minuet", json.getString("sound"))
         assertEquals(
@@ -284,6 +285,8 @@ class BarkNotificationTest {
             object : BarkPushClient {
                 override suspend fun sendPush(request: BarkPushRequest): BarkApiResult {
                     sentKeys.add(request.deviceKey)
+                    assertEquals("Côté PAIR", request.title)
+                    assertEquals("🟡 Autorisé sauf certaines rues", request.body.lineSequence().first())
                     return BarkApiResult.Accepted(200, "success", 3000L)
                 }
             },
@@ -328,7 +331,8 @@ class BarkNotificationTest {
 
         // Atomic Room slot claim MUST ensure at most ONE HTTP push was ever sent!
         assertEquals(1, sentRequests.size)
-        assertEquals("🟢 Côté IMPAIR · Autorisé", sentRequests.single().title)
+        assertEquals("Côté IMPAIR", sentRequests.single().title)
+        assertEquals("🟢 Autorisé", sentRequests.single().body.lineSequence().first())
         assertTrue(sentRequests.single().body.contains("1, 3, 5, 7 ou 9"))
         val persistedRecords = repository.getDeliveryRecordsForRecipientAndDate(recipient.localUuid, targetDec23)
         assertEquals(1, persistedRecords.size)

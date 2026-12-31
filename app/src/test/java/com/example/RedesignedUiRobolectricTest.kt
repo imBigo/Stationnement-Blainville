@@ -464,7 +464,7 @@ class RedesignedUiRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("NOTIFICATIONS").assertExists()
+        composeRule.onNodeWithText("ALERTES DE STATIONNEMENT").assertExists()
         composeRule.onNodeWithText("Types d'alertes").assertExists()
         composeRule.onNodeWithText("Notifications iPhone").assertExists()
 

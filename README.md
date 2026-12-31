@@ -2,7 +2,7 @@
 
 Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Stationnement** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v254` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
 
-Depuis **Stationnement**, touche **Historique** pour ouvrir le calendrier ou la liste. L’aperçu montre les sept nuits précédentes lorsqu’au moins une est confirmée. Un tiret indique une nuit sans donnée confirmée. Les notifications Android et Bark affichent le côté autorisé dans le titre, selon la consigne publiée par la Ville. En cas de restriction, vérifie les rues exclues.
+Depuis **Stationnement**, touche **Historique** pour ouvrir le calendrier ou la liste. L’aperçu montre les sept nuits précédentes lorsqu’au moins une est confirmée. Un tiret indique une nuit sans donnée confirmée. Les notifications Android et Bark affichent le côté autorisé dans le titre, selon la consigne publiée par la Ville. La ligne suivante indique « 🟢 Autorisé » ou « 🟡 Autorisé sauf certaines rues ». Dans ce dernier cas, vérifie les rues exclues.
 
 **Explorer** réunit **Lieux**, **Patinoires** et **Baseball**. La vue Liste ou Carte est commune aux trois sections. Les recherches et les filtres restent propres à chacune.
 
