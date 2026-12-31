@@ -31,7 +31,7 @@ import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 
 @Composable
-internal fun PlacesRoute(client: OkHttpClient) {
+internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>) {
     val context = LocalContext.current.applicationContext
     val store = remember(context, client) { PlacesStore(context, client) }
     var stars by remember { mutableStateOf(store.favorites) }
@@ -56,7 +56,7 @@ internal fun PlacesRoute(client: OkHttpClient) {
         loading = false
     }
     PlacesScreen(directory, loading, failed, stars, store, { refresh++ },
-        { MapTiles.fetch(context, it) }) { key ->
+        { MapTiles.fetch(context, it) }, mapState) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars
     }
@@ -66,14 +66,15 @@ internal fun PlacesRoute(client: OkHttpClient) {
 @Composable
 internal fun PlacesScreen(
     directory: Directory?, loading: Boolean, failed: Boolean, stars: Set<String>, store: PlacesStore,
-    refresh: () -> Unit, tile: suspend (Tile) -> ImageBitmap?, toggle: (String) -> Unit,
+    refresh: () -> Unit, tile: suspend (Tile) -> ImageBitmap?,
+    mapState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) }, toggle: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val tick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val manual = { if (!loading) { tick(); refresh() } }
-    var map by rememberSaveable { mutableStateOf(false) }
+    var map by mapState
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var topic by rememberSaveable { mutableStateOf<PlaceTopic?>(null) }
@@ -102,7 +103,12 @@ internal fun PlacesScreen(
     val empty = results.isEmpty() && places.isNotEmpty()
     val list = rememberLazyListState()
     val motion = rememberAnimationsEnabled()
-    LaunchedEffect(query, topic, services, starred) { list.scrollToItem(0) }
+    var previousFilters by remember { mutableStateOf(listOf(query, topic, services, starred)) }
+    LaunchedEffect(query, topic, services, starred) {
+        val filters = listOf(query, topic, services, starred)
+        if (filters != previousFilters) list.scrollToItem(0)
+        previousFilters = filters
+    }
     fun open(place: Place) { focusManager.clearFocus(); tick(); details = place }
     fun favorite(place: Place) {
         tick()

@@ -4,9 +4,9 @@
     <string name="widget_description">Affiche le statut du stationnement hivernal de nuit à Blainville et le côté autorisé de la rue.</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Accueil</string>
+    <string name="nav_home">Stationnement</string>
     <string name="nav_history">Historique</string>
-    <string name="nav_settings">Paramètres</string>
+    <string name="nav_settings">Réglages</string>
 
     <!-- Notification Channels -->
     <string name="channel_status_name">Statut du stationnement</string>

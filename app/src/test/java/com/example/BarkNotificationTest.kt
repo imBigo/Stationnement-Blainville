@@ -328,6 +328,8 @@ class BarkNotificationTest {
 
         // Atomic Room slot claim MUST ensure at most ONE HTTP push was ever sent!
         assertEquals(1, sentRequests.size)
+        assertEquals("🟢 Côté IMPAIR · Autorisé", sentRequests.single().title)
+        assertTrue(sentRequests.single().body.contains("1, 3, 5, 7 ou 9"))
         val persistedRecords = repository.getDeliveryRecordsForRecipientAndDate(recipient.localUuid, targetDec23)
         assertEquals(1, persistedRecords.size)
         assertEquals(BarkSubmissionResult.ACCEPTED_BY_API.name, persistedRecords.first().submissionResult)

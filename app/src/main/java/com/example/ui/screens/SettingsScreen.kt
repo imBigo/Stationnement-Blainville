@@ -263,7 +263,7 @@ fun SettingsScreen(
             }
 
             // CATEGORY 1 — NOTIFICATIONS
-            PixelSettingsCategory(title = "Notifications") {
+            PixelSettingsCategory(title = "Alertes de stationnement") {
                 PixelSwitchRow(
                     icon = Icons.Rounded.NotificationsActive,
                     title = "Notifications automatiques",

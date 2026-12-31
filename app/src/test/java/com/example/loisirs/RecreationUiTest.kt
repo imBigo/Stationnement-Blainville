@@ -51,7 +51,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) {
+                RecreationScreen(Sport.ICE, board, favorites, {}, whenOpen) {
                     favorites = if (it in favorites) favorites - it else favorites + it
                 }
             }
@@ -91,7 +91,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
-                RecreationScreen(Sport.BALL, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
+                RecreationScreen(Sport.BALL, board, favorites, {}, whenOpen) { favorites = setOf(it) }
             }
         }
         // Index zero is the municipal source. At index seven, park 7 anchors the list.
@@ -111,7 +111,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
+                RecreationScreen(Sport.ICE, board, favorites, {}, whenOpen) { favorites = setOf(it) }
             }
         }
         rule.onNodeWithTag("star_parc equestre").performClick()
@@ -133,7 +133,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, favorites, {}, {}, whenOpen) { favorites = setOf(it) }
+                RecreationScreen(Sport.ICE, board, favorites, {}, whenOpen) { favorites = setOf(it) }
             }
         }
         rule.onNodeWithTag("star_parc equestre").performTouchInput { click() }
@@ -158,9 +158,13 @@ class RecreationUiTest {
         var chosen = Sport.ICE
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
-                RecreationScreen(Sport.ICE, board, emptySet(), { chosen = it }, {}, whenOpen) {}
+                ExplorerScreen(places = {}) { sport, map ->
+                    SideEffect { chosen = sport }
+                    RecreationScreen(sport, board, emptySet(), {}, whenOpen, mapState = map) {}
+                }
             }
         }
+        rule.onNodeWithText("Patinoires").performClick()
         rule.onNodeWithText("Réessayer").assertIsDisplayed()
         rule.onNodeWithContentDescription("Rechercher").performClick()
         rule.onNodeWithTag("facility_search").performTextInput("equestre")
@@ -168,13 +172,18 @@ class RecreationUiTest {
         rule.onNodeWithText("Parc équestre").assertIsDisplayed()
         rule.onNodeWithText("Baseball").performClick()
         rule.runOnIdle { assertEquals(Sport.BALL, chosen) }
+        rule.onNodeWithTag("facility_search").assertDoesNotExist()
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("explore_ICE").performClick()
+        rule.onNodeWithTag("facility_search").assertTextContains("equestre")
+        rule.onNodeWithTag("park_map").assertIsDisplayed()
     }
 
     @Test fun mapZoomAndParkSheetWithoutNetwork() {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, whenOpen) {}
             }
         }
         rule.onNodeWithText("Carte").performClick()
@@ -205,7 +214,7 @@ class RecreationUiTest {
         val image = testTile()
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen,
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, whenOpen,
                     fetchTile = { tile -> fetched.add(tile); image }) {}
             }
         }
@@ -276,7 +285,7 @@ class RecreationUiTest {
         val board = Board(Snapshot(report, 1L), loading = false)
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, whenOpen) {}
             }
         }
         rule.onNodeWithText("Ouvert · 1/2").performClick()
@@ -296,7 +305,7 @@ class RecreationUiTest {
         var refreshes = 0
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, { refreshes++ }, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, emptySet(), { refreshes++ }, whenOpen) {}
             }
         }
         rule.onNodeWithTag("pull_parks").performTouchInput { swipeDown() }
@@ -331,7 +340,7 @@ class RecreationUiTest {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, whenOpen) {}
             }
         }
         val combined = "Aucun favori ouvert en ce moment."
@@ -358,7 +367,7 @@ class RecreationUiTest {
         val board = Board(Snapshot(closed, 1L), loading = false)
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, setOf("parc equestre"), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, setOf("parc equestre"), {}, whenOpen) {}
             }
         }
         rule.onNodeWithText("Liste").assertIsSelected()
@@ -402,7 +411,7 @@ class RecreationUiTest {
         val board = Board(Snapshot(Report(null, listOf(rink)), 1L), loading = false)
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                RecreationScreen(Sport.ICE, board, emptySet(), {}, {}, whenOpen) {}
+                RecreationScreen(Sport.ICE, board, emptySet(), {}, whenOpen) {}
             }
         }
         rule.onNodeWithText("Anneau de glace").performClick()
@@ -485,7 +494,7 @@ class RecreationUiTest {
         rule.setContent {
             var favorites by remember { mutableStateOf(emptySet<String>()) }
             StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
-                RecreationScreen(Sport.BALL, board, favorites, {}, {}, whenOpen) {
+                RecreationScreen(Sport.BALL, board, favorites, {}, whenOpen) {
                     favorites = if (it in favorites) emptySet() else setOf(it)
                 }
             }

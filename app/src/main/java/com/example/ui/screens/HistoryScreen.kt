@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,6 +109,7 @@ fun HistoryScreen(
     onClearStatusFilters: () -> Unit = {},
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val isDark = LocalIsDarkTheme.current
     val haptics = LocalHapticFeedback.current
@@ -151,16 +154,21 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(top = 12.dp, bottom = 52.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Minimal Header
-                item {
+                stickyHeader {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack, modifier = Modifier.testTag("history_back")) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour au stationnement")
+                            }
+                        }
                         Text(
                             text = "Historique",
-                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -170,18 +178,15 @@ fun HistoryScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (!uiState.isViewingDefaultMonth) {
-                                TextButton(
+                                IconButton(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onJumpToToday()
                                     },
                                     modifier = Modifier.testTag("history_today_button"),
                                 ) {
-                                    Text(
-                                        text = "Aujourd'hui",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                    Icon(Icons.Rounded.Today, "Revenir à aujourd’hui",
+                                        tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
 

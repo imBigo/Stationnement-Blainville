@@ -108,17 +108,49 @@ class NotificationDecisionEngineTest {
     @Test
     fun `french notification templates include applicable date range and street side`() {
         val oddContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.AUTHORIZED_ODD)
-        assertTrue(oddContent.title.contains("Stationnement autorisé"))
+        assertEquals("🟢 Côté IMPAIR · Autorisé", oddContent.title)
         assertTrue(oddContent.bigTextBody.contains("du 22 au 23 décembre"))
         assertTrue(oddContent.bigTextBody.contains("Adresses impaires seulement"))
 
         val partialContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.PARTIALLY_AUTHORIZED_EVEN)
-        assertTrue(partialContent.title.contains("partiellement autorisé"))
+        assertEquals("🟡 Côté PAIR · Restrictions", partialContent.title)
         assertTrue(partialContent.bigTextBody.contains("Adresses paires seulement"))
         assertTrue(partialContent.bigTextBody.contains("Certaines rues sont exclues"))
 
         val prohibitedContent = ParkingNotificationManager.buildContent(dec23, ParkingStatus.PROHIBITED)
         assertTrue(prohibitedContent.title.contains("Stationnement interdit"))
         assertTrue(prohibitedContent.bigTextBody.contains("De minuit à 7 h"))
+    }
+
+    @Test
+    fun `official side leads the title regardless of the date and restrictions stay visible`() {
+        for ((status, side) in listOf(
+            ParkingStatus.AUTHORIZED_EVEN to "PAIR",
+            ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "PAIR",
+            ParkingStatus.AUTHORIZED_ODD to "IMPAIR",
+            ParkingStatus.PARTIALLY_AUTHORIZED_ODD to "IMPAIR",
+        )) {
+            val day = if (side == "PAIR") dec23 else dec23.minusDays(1)
+            val update = ParkingNotificationManager.buildContent(day, status, isUpdate = true)
+            val endings = if (side == "PAIR") "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
+            val expected = if (status.isPartiallyAuthorized) "🟡 Côté $side · Restrictions" else "🟢 Côté $side · Autorisé"
+            assertEquals("$expected [Mise à jour]", update.title)
+            assertTrue(update.bigTextBody.contains(endings))
+            assertEquals(status.isPartiallyAuthorized, update.shortBody.startsWith("Certaines rues sont exclues"))
+            val test = ParkingNotificationManager.buildContent(day, status, isTest = true)
+            assertEquals("[Test] $expected", test.title)
+        }
+    }
+
+    @Test
+    fun `no side is suggested without a confirmed authorization`() {
+        for (status in listOf(ParkingStatus.PROHIBITED, ParkingStatus.OFF_SEASON,
+            ParkingStatus.PENDING_PUBLICATION, ParkingStatus.UNAVAILABLE)) {
+            val content = ParkingNotificationManager.buildContent(dec23, status, isUpdate = true)
+            for (line in listOf(content.title, content.shortBody, content.bigTextBody)) {
+                assertTrue(!line.contains("pair", ignoreCase = true))
+                assertTrue(!line.contains("finissant", ignoreCase = true))
+            }
+        }
     }
 }

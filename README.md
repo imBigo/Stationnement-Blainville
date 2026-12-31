@@ -1,14 +1,18 @@
 # Blainville Lieux · Essai indépendant
 
-Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v253` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Stationnement** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v254` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+
+Depuis **Stationnement**, touche **Historique** pour ouvrir le calendrier ou la liste. L’aperçu montre les sept nuits précédentes lorsqu’au moins une est confirmée. Un tiret indique une nuit sans donnée confirmée. Les notifications Android et Bark affichent le côté autorisé dans le titre, selon la consigne publiée par la Ville. En cas de restriction, vérifie les rues exclues.
+
+**Explorer** réunit **Lieux**, **Patinoires** et **Baseball**. La vue Liste ou Carte est commune aux trois sections. Les recherches et les filtres restent propres à chacune.
 
 La liste générale regroupe les lieux par catégorie principale, avec les favoris en haut. « Tout replier » affiche les sections. Dans une fiche, toucher une étiquette sous « Sur place » ajoute ou retire un filtre. Chaque résultat doit répondre à tous les critères choisis. On peut fermer les filtres et les légendes en les faisant glisser vers le bas.
 
-La carte cadre aussi les lieux hors de la limite approximative de Blainville. En vue d’ensemble, les lieux extérieurs ont la priorité. Au dézoom, les repères trop proches se regroupent sur un lieu réel. Touche deux fois pour agrandir la carte, ou une fois avec deux doigts pour réduire le zoom. Pour ajuster le zoom à une main, garde le doigt posé au deuxième toucher et glisse vers le bas pour agrandir ou vers le haut pour réduire. « Légende » est à côté de « Favoris », comme dans **Loisirs**.
+La carte cadre aussi les lieux hors de la limite approximative de Blainville. En vue d’ensemble, les lieux extérieurs ont la priorité. Au dézoom, les repères trop proches se regroupent sur un lieu réel. Touche deux fois pour agrandir la carte, ou une fois avec deux doigts pour réduire le zoom. Pour ajuster le zoom à une main, garde le doigt posé au deuxième toucher et glisse vers le bas pour agrandir ou vers le haut pour réduire. « Légende » est à côté de « Favoris », comme dans **Patinoires** et **Baseball**.
 
 Dans **Filtres**, choisis un type de lieu ou explore les six sections d’activités et de services. La recherche accepte les mots sans accents. Le bouton du bas indique le nombre de résultats, en tenant compte de la recherche de lieux et des favoris. Fermer sans confirmer conserve les filtres précédents.
 
-La [carte interactive de la Ville de Blainville](https://blainville.ca/carte-interactive) fournit les noms, les coordonnées et les catégories. L’extrait hors ligne du 31 décembre 2026 contient 119 points municipaux et de parcs, regroupés en 103 fiches. Les tracés et les supports à vélos isolés sont exclus. Les horaires et les coordonnées de contact sont chargés à la demande. La présence d’un équipement ne garantit pas son ouverture. Consultez **Loisirs** pour l’état des glaces et des terrains de baseball.
+La [carte interactive de la Ville de Blainville](https://blainville.ca/carte-interactive) fournit les noms, les coordonnées et les catégories. L’extrait hors ligne du 31 décembre 2026 contient 119 points municipaux et de parcs, regroupés en 103 fiches. Les tracés et les supports à vélos isolés sont exclus. Les horaires et les coordonnées de contact sont chargés à la demande. La présence d’un équipement ne garantit pas son ouverture. Consultez **Patinoires** ou **Baseball** pour l’état des glaces et des terrains de baseball.
 
 Les liens de téléchargement de la documentation ci-dessous visent uniquement la version publique. Pour tester cette branche, utilisez l’artefact **Blainville-Lieux** du workflow d’essai.
 

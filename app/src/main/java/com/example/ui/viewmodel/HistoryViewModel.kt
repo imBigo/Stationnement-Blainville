@@ -50,6 +50,21 @@ data class MonthlySummaryStats(
     val prohibitedCount: Int = 0,
 )
 
+data class PastNight(val date: LocalDate, val status: ParkingStatus?)
+
+// Consecutive, completed nights only, including at a month or year boundary.
+// A missing municipal record must never be displayed as a permission to park.
+internal fun recentNights(records: List<ParkingRecordEntity>, target: LocalDate): List<PastNight> {
+    val first = target.minusDays(7)
+    val past = records.filter { it.toParkingStatus().isConfirmedOfficial && it.toLocalDate() in first..<target }
+        .associate { it.toLocalDate() to it.toParkingStatus() }
+    if (past.isEmpty()) return emptyList()
+    return List(7) { index ->
+        val date = first.plusDays(index.toLong())
+        PastNight(date, past[date])
+    }
+}
+
 data class HistoryUiState(
     val selectedMonth: YearMonth = YearMonth.from(BlainvilleTimeRules.nowBlainville().toLocalDate()),
     val selectedDate: LocalDate? = BlainvilleTimeRules.nowBlainville().toLocalDate(),
@@ -61,6 +76,7 @@ data class HistoryUiState(
     val isViewingDefaultMonth: Boolean = true,
     val displayMode: HistoryDisplayMode = HistoryDisplayMode.CALENDAR,
     val activeFilters: Set<HistoryStatusFilter> = emptySet(),
+    val recentNights: List<PastNight> = emptyList(),
     val monthRecordsByDate: Map<LocalDate, ParkingRecordEntity> = emptyMap(),
     val monthRecordsList: List<ParkingRecordEntity> = emptyList(),
     val allRecordsCount: Int = 0,
@@ -186,6 +202,7 @@ class HistoryViewModel(
             isViewingDefaultMonth = effectiveMonth == defaultMonth,
             displayMode = mode,
             activeFilters = filters,
+            recentNights = recentNights(confirmedRecords, upcomingDate),
             monthRecordsByDate = byDate,
             monthRecordsList = inMonth,
             allRecordsCount = confirmedRecords.size,

@@ -87,6 +87,7 @@ import com.example.ui.components.statusIconFor
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.statusPaletteFor
 import com.example.ui.viewmodel.HomeUiState
+import com.example.ui.viewmodel.PastNight
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +98,9 @@ fun HomeScreen(
     onAuthorizeNotifications: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    recentNights: List<PastNight> = emptyList(),
+    parkingRequest: Int = 0,
+    onOpenHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -106,6 +110,13 @@ fun HomeScreen(
 
     var showDetailsSheet by remember { mutableStateOf(false) }
     var relativeClockTick by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(parkingRequest) {
+        if (parkingRequest > 0) {
+            showDetailsSheet = false
+            scrollState.scrollTo(0)
+        }
+    }
 
     // Subtle haptic feedback when a manual refresh completes
     LaunchedEffect(uiState.manualRefreshCompletionCounter) {
@@ -176,8 +187,8 @@ fun HomeScreen(
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .fillMaxWidth()
                     .heightIn(min = minViewportHeight)
                     .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp)
@@ -290,7 +301,11 @@ fun HomeScreen(
                 }
 
                 // Dynamically distribute space with balanced vertical proportions across screen heights
-                val cardVerticalPadding = if (minViewportHeight >= 660.dp) 40.dp else 30.dp
+                val cardVerticalPadding = when {
+                    minViewportHeight >= 740.dp -> 36.dp
+                    minViewportHeight >= 640.dp -> 26.dp
+                    else -> 18.dp
+                }
                 Spacer(modifier = Modifier.weight(0.55f, fill = true))
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -326,7 +341,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // Subtle failure chip when cached status is still shown for tonight after a failed refresh
                 AnimatedVisibility(
@@ -405,7 +420,9 @@ fun HomeScreen(
                 }
 
                 Spacer(modifier = Modifier.weight(0.85f, fill = true))
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                HistoryShortcut(recentNights, onOpenHistory)
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // Subtle official website link with external link icon
                 TextButton(
