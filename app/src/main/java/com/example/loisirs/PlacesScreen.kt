@@ -1,0 +1,219 @@
+package com.example.loisirs
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.ui.components.rememberAnimationsEnabled
+import kotlinx.coroutines.CancellationException
+import okhttp3.OkHttpClient
+
+@Composable
+internal fun PlacesRoute(client: OkHttpClient) {
+    val context = LocalContext.current.applicationContext
+    val store = remember(context, client) { PlacesStore(context, client) }
+    var stars by remember { mutableStateOf(store.favorites) }
+    var directory by remember { mutableStateOf<Directory?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(refresh) {
+        loading = true
+        failed = false
+        try {
+            val previous = directory ?: store.local()
+            directory = previous
+            if (refresh > 0 || System.currentTimeMillis() - previous.checked !in 0L..3_600_000L) {
+                directory = store.refresh()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+        loading = false
+    }
+    PlacesScreen(directory, loading, failed, stars, store, { refresh++ },
+        { MapTiles.fetch(context, it) }) { key ->
+        stars = if (key in stars) stars - key else stars + key
+        store.favorites = stars
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlacesScreen(
+    directory: Directory?, loading: Boolean, failed: Boolean, stars: Set<String>, store: PlacesStore,
+    refresh: () -> Unit, tile: suspend (Tile) -> ImageBitmap?, toggle: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val tick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val manual = { if (!loading) { tick(); refresh() } }
+    var map by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var topic by rememberSaveable { mutableStateOf<PlaceTopic?>(null) }
+    var service by rememberSaveable { mutableStateOf<Int?>(null) }
+    var starred by rememberSaveable { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var legend by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<Place?>(null) }
+    var focus by rememberSaveable { mutableStateOf<String?>(null) }
+    var request by remember { mutableIntStateOf(0) }
+    val places = directory?.places.orEmpty()
+    val filterName = topic?.label ?: service?.let { amenities[it] }
+    val filtered = filterName != null || starred || query.isNotBlank()
+    val results = remember(places, query, topic, service, starred, stars) {
+        places.matchingPlaces(query, topic, service, starred, stars)
+    }
+    val empty = results.isEmpty() && places.isNotEmpty()
+    val list = rememberLazyListState()
+    val motion = rememberAnimationsEnabled()
+    LaunchedEffect(query, topic, service, starred) { list.scrollToItem(0) }
+    fun open(place: Place) { tick(); details = place }
+    fun favorite(place: Place) {
+        tick()
+        if (!map && list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == place.mapKey) {
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+        toggle(place.mapKey)
+    }
+    fun clear() {
+        query = ""
+        searching = false
+        starred = false
+        topic = null
+        service = null
+        focus = null
+    }
+    fun closeSearch() { searching = false; query = ""; focus = null }
+    BackHandler(enabled = (map || searching) && details == null && !selecting && !legend) {
+        if (searching) closeSearch() else { map = false; focus = null }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("places_screen")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            DisplayMode(Modifier.weight(1f).padding(end = 6.dp), map) {
+                tick()
+                map = it
+                focus = null
+            }
+            IconButton(onClick = { tick(); if (searching) closeSearch() else searching = true }) {
+                Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search,
+                    if (searching) "Fermer la recherche" else "Rechercher un lieu")
+            }
+            IconButton(onClick = manual, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, "Actualiser les lieux")
+            }
+        }
+        if (searching) {
+            val keyboard = remember { FocusRequester() }
+            OutlinedTextField(query, onValueChange = { query = it.take(120); focus = null },
+                singleLine = true, placeholder = { Text("Lieu, activité ou service") },
+                modifier = Modifier.fillMaxWidth().focusRequester(keyboard).testTag("place_query"),
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                shape = RoundedCornerShape(18.dp))
+            LaunchedEffect(Unit) { keyboard.requestFocus() }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = filterName != null, onClick = { tick(); selecting = true },
+                modifier = Modifier.weight(1f, fill = false).testTag("place_filters"),
+                label = { Text(filterName ?: "Catégories", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                shape = RoundedCornerShape(12.dp),
+                leadingIcon = { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp)) },
+                trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) })
+            FilterButton(starred, favoriteColor(), "Favoris", true) {
+                tick(); starred = !starred; focus = null
+            }
+        }
+        if (failed) Text(if (directory == null) "Catalogue indisponible. Réessaie plus tard."
+            else "Actualisation impossible · Liste enregistrée",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        if (directory == null) return@Column
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            val subtitle = when {
+                empty && starred && (query.isNotBlank() || filterName != null) -> "Aucun favori pour ces filtres."
+                empty && starred -> "Aucun lieu en favori."
+                empty -> "Aucun lieu pour ces filtres."
+                results.size == 1 -> "1 lieu"
+                filtered -> "${results.size} lieux"
+                else -> "À découvrir · ${places.size} lieux"
+            }
+            Text(subtitle, Modifier.weight(1f), color = if (empty) colors.onSurface else colors.primary,
+                style = MaterialTheme.typography.titleSmall)
+            if (filtered) TextButton(onClick = { tick(); clear() }) { Text("Tout afficher") }
+            if (map) IconButton(onClick = { tick(); legend = true }) {
+                Icon(Icons.Rounded.Info, "Légende des lieux", tint = colors.primary)
+            }
+        }
+        if (map) {
+            CityMap(results.ifEmpty { places }, focus, request, tile, tick, ::open,
+                empty, filtered, "Recentrer sur Blainville") { modifier, pins, click ->
+                PlaceMarker(modifier, pins, stars, empty, click)
+            }
+        } else {
+            PullToRefreshBox(isRefreshing = loading && directory.checked != 0L,
+                onRefresh = manual, modifier = Modifier.weight(1f)) {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize().testTag("places_list"),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 18.dp)) {
+                    if (empty) item {
+                        Text(if (starred && stars.isEmpty()) "Touche l’étoile d’un lieu pour le retrouver ici."
+                            else "Essaie une autre catégorie ou modifie ta recherche.",
+                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    items(results, key = { it.mapKey }) { place ->
+                        val movement = if (motion) Modifier.animateItem(fadeInSpec = null,
+                            placementSpec = tween(260), fadeOutSpec = null) else Modifier
+                        PlaceCard(place, place.mapKey in stars, service, query, movement,
+                            { favorite(place) }, { open(place) })
+                    }
+                    item {
+                        Text("Source · Carte interactive de la Ville de Blainville",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+    if (legend) PlaceLegend { legend = false }
+    if (selecting) PlaceFilters(places, topic, service, { selecting = false }) { group, tag ->
+        tick()
+        topic = group
+        service = tag
+        focus = null
+        selecting = false
+    }
+    details?.let { place ->
+        PlaceDetails(place, store, place.mapKey in stars, tick, { favorite(place) },
+            showMap = {
+                if (place !in results) clear()
+                map = true
+                focus = place.mapKey
+                request++
+                details = null
+            }, dismiss = { details = null })
+    }
+}

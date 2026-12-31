@@ -33,28 +33,44 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
-internal data class Pin(val surfaces: List<Facility>, val world: World) {
+internal interface MapTarget {
+    val world: World
+    val mapKey: String
+    val mapTitle: String
+}
+
+internal data class Pin(val surfaces: List<Facility>, override val world: World) : MapTarget {
+    override val mapKey get() = item.parkKey
+    override val mapTitle get() = item.park
     val item get() = surfaces.first()
     val state get() = listOf(Condition.OPEN, Condition.OUTSIDE, Condition.UNKNOWN,
         Condition.TEMPORARY, Condition.CLOSED).first { state -> surfaces.any { it.condition == state } }
 }
 
-internal fun List<Pin>.midpoint() = World(map { it.world.x }.average(), map { it.world.y }.average())
+internal fun List<MapTarget>.midpoint() = World(sumOf { it.world.x } / size, sumOf { it.world.y } / size)
 
-// Group nearby markers at the current zoom. Each tap either reveals the parks or opens a sheet.
-internal fun clusters(pins: List<Pin>, camera: Camera): List<List<Pin>> {
-    val groups = pins.sortedBy { it.world.x }.map { mutableListOf(it) }.toMutableList()
-    var i = 0
-    while (i < groups.size) {
-        val p = groups[i].midpoint()
-        val near = (i + 1 until groups.size).firstOrNull { j ->
-            val q = groups[j].midpoint()
-            hypot(p.x - q.x, p.y - q.y) * camera.worldSize < 53
+// Only the merged centre moves. Compare that group again, without restarting the
+// entire search on every collision during a pinch. Distances are in screen dp.
+internal fun <T : MapTarget> clusters(pins: List<T>, camera: Camera): List<List<T>> {
+    val groups = mutableListOf<MutableList<T>>()
+    val centers = mutableListOf<World>()
+    val threshold = (53.0 / camera.worldSize).let { it * it }
+    for (pin in pins.sortedBy { it.world.x }) {
+        val next = mutableListOf(pin)
+        var center = pin.world
+        while (true) {
+            val near = centers.indexOfFirst {
+                val dx = center.x - it.x
+                val dy = center.y - it.y
+                dx * dx + dy * dy < threshold
+            }
+            if (near < 0) break
+            next.addAll(groups.removeAt(near))
+            centers.removeAt(near)
+            center = next.midpoint()
         }
-        if (near == null) i++ else {
-            groups[i].addAll(groups.removeAt(near))
-            i = 0
-        }
+        groups.add(next)
+        centers.add(center)
     }
     return groups
 }
@@ -107,6 +123,25 @@ internal fun ParkMap(
         Text("Certains parcs sont disponibles seulement dans la liste.",
             style = MaterialTheme.typography.bodySmall)
     }
+    CityMap(pins, focus, focusRequest, fetchTile, tick, { open(it.item) }, muted,
+        filtered, "Voir tous les parcs") { modifier, cluster, action ->
+        ParkMarker(modifier, cluster, stars, muted, action)
+    }
+}
+
+@Composable
+internal fun <T : MapTarget> CityMap(
+    pins: List<T>, focus: String?, focusRequest: Int, fetchTile: suspend (Tile) -> ImageBitmap?,
+    tick: () -> Unit, open: (T) -> Unit, muted: Boolean, filtered: Boolean, resetLabel: String,
+    marker: @Composable (Modifier, List<T>, () -> Unit) -> Unit,
+) {
+    var nearby by remember(pins) { mutableStateOf<List<T>>(emptyList()) }
+    if (nearby.isNotEmpty()) MapPanel("Au même endroit", { nearby = emptyList() }) {
+        for (target in nearby.sortedBy { it.mapTitle.normalized() }) {
+            TextButton(onClick = { nearby = emptyList(); open(target) },
+                modifier = Modifier.fillMaxWidth()) { Text(target.mapTitle) }
+        }
+    }
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current.density.toDouble()
     val resources = LocalContext.current.resources
@@ -123,7 +158,7 @@ internal fun ParkMap(
         // Empty filters retain the camera and context markers. Non-empty results can be framed.
         var camera by remember { mutableStateOf(initial) }
         LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height) {
-            val target = pins.firstOrNull { it.item.parkKey == focus }
+            val target = pins.firstOrNull { it.mapKey == focus }
             camera = when {
                 target != null -> Camera(target.world, 15.0)
                 muted -> camera
@@ -146,12 +181,13 @@ internal fun ParkMap(
                     val x = width / 2 + (point.x - current.center.x) * current.worldSize
                     val y = height / 2 + (point.y - current.center.y) * current.worldSize
                     if (x !in -26.0..width + 26 || y !in -26.0..height + 26) continue
-                    ParkMarker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
-                        ((y - 26) * density).roundToInt()) }, cluster, stars, muted) {
+                    marker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
+                        ((y - 26) * density).roundToInt()) }, cluster) {
                         if (cluster.size > 1) {
                             tick()
-                            camera = Camera(point, min(17.0, current.zoom + 1.5))
-                        } else open(cluster.first().item)
+                            if (current.zoom >= 17.0 || cluster.all { it.world == point }) nearby = cluster
+                            else camera = Camera(point, min(17.0, current.zoom + 1.5))
+                        } else open(cluster.first())
                     }
                 }
                 fix?.let { PositionDot(current, it) }
@@ -159,9 +195,9 @@ internal fun ParkMap(
                     it.world == camera.center && camera.zoom >= 14
                 }
                 if (center != null && !muted) {
-                    Surface(onClick = { open(center.item) }, modifier = Modifier.align(Alignment.TopCenter)
+                    Surface(onClick = { open(center) }, modifier = Modifier.align(Alignment.TopCenter)
                         .padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp) {
-                        Text(center.item.park, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Text(center.mapTitle, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -178,7 +214,7 @@ internal fun ParkMap(
                     if (it != null) camera = it.camera()
                 }, tick = tick)
                 IconButton(onClick = { tick(); camera = initial }, enabled = current != initial) {
-                    Icon(Icons.Rounded.CenterFocusStrong, "Voir tous les parcs")
+                    Icon(Icons.Rounded.CenterFocusStrong, resetLabel)
                 }
                 IconButton(onClick = { tick(); camera = current.move(0.0, 0.0, 0.5, 0.0, 0.0) },
                     enabled = current.zoom > 10) { Icon(Icons.Rounded.Remove, "Réduire la carte") }

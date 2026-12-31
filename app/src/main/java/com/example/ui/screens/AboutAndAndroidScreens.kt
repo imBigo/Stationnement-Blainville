@@ -64,6 +64,7 @@ fun AboutScreen(
     onRestoreDefaultGithubRepo: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    preview: Boolean = false,
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -168,7 +169,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Alertes de stationnement de nuit du 15\u00A0novembre au 21\u00A0mars, carte et horaires des patinoires et des terrains de baseball de Blainville.",
+                            text = "Alertes et suivi autonome du stationnement hivernal de nuit à Blainville (15\u00A0novembre au 21\u00A0mars).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -177,7 +178,9 @@ fun AboutScreen(
                 }
 
                 // Native Software Update Section
-                GitHubUpdateSection(
+                if (preview) {
+                    Text("Version d’essai indépendante. Les mises à jour de l’appli de stationnement restent séparées.")
+                } else GitHubUpdateSection(
                     preferences = preferences,
                     isChecking = isCheckingGithubUpdate,
                     checkResult = githubUpdateResult,
@@ -191,7 +194,7 @@ fun AboutScreen(
                 PixelSettingsCategory(title = "Communauté et code") {
                     PixelNavigationRow(
                         icon = Icons.Rounded.Share,
-                        title = "Partager l'application",
+                        title = if (preview) "Partager l’appli de stationnement" else "Partager l'application",
                         summary = "Envoyer le lien de la dernière version",
                         onClick = {
                             shareApplication(

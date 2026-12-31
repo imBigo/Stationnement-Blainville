@@ -1,0 +1,7 @@
+Blainville Lieux · Version d’essai
+
+• Explore les parcs, la culture, les sports et les services municipaux en liste ou sur la carte.
+• Cherche un lieu ou une activité, puis ajoute tes endroits préférés à tes favoris.
+• Ouvre une fiche pour consulter les coordonnées, les horaires publiés et l’itinéraire.
+
+La liste est disponible hors ligne. Les fiches et le fond de carte nécessitent une connexion lors de leur première consultation.

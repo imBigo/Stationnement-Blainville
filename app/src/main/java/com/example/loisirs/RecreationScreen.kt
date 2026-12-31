@@ -346,7 +346,7 @@ internal fun RecreationScreen(
 }
 
 @Composable
-private fun DisplayMode(modifier: Modifier, map: Boolean, switch: (Boolean) -> Unit) {
+internal fun DisplayMode(modifier: Modifier, map: Boolean, switch: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier, shape = RoundedCornerShape(28.dp),
         color = colors.surfaceContainer, border = BorderStroke(1.dp, colors.outlineVariant)) {
@@ -378,7 +378,7 @@ internal fun favoriteColor() = if (MaterialTheme.colorScheme.background.luminanc
     Color(0xFFFFD65C) else Color(0xFF805A00)
 
 @Composable
-private fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean,
+internal fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean,
     highlight: Float = 0f, click: () -> Unit) {
     val ink = if (active) MaterialTheme.colorScheme.background else color
     FilterChip(selected = active, onClick = click, label = { Text(title) },

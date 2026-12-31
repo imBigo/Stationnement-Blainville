@@ -1,30 +1,90 @@
-name: Vérifier le catalogue municipal de Blainville
+name: Blainville Lieux · essai indépendant
 on:
   push:
     branches: [preview/lieux]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  catalogue:
+  preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 18
+    env:
+      BL_VILLE: ${{ github.workspace }}/build/municipal
     steps:
-      - name: Valider la source et les catégories des lieux
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Vérifier les données de la Ville si disponibles
         run: |
-          set -eu
-          mkdir -p catalogue
-          cd catalogue
-          for path in api/v1/pois carte-interactive carte-interactive/blainville carte-interactive/bibliotheque-paul-mercier; do
-            curl -fsSL --max-time 20 --max-filesize 12000000 --proto '=https' "https://blainville.ca/$path" -o "$(basename "$path")" || echo "Page indisponible"
+          mkdir -p "$BL_VILLE"
+          for path in api/v1/pois carte-interactive/bibliotheque-paul-mercier; do
+            if curl --fail --silent --show-error --max-time 20 --proto '=https' --max-filesize 2000000 \
+              "https://blainville.ca/$path" -o "$BL_VILLE/temp"; then
+              mv "$BL_VILLE/temp" "$BL_VILLE/$(basename "$path")"
+            else
+              echo "::warning::Consultation indisponible pour $path"
+            fi
           done
+          for page in etat-des-patinoires etat-des-terrains-de-baseball; do
+            if curl -fsSL --max-time 20 --proto '=https' --max-filesize 2000000 \
+              "https://blainville.ca/activites/installations-recreatives/$page" -o "$BL_VILLE/$page.tmp" &&
+              grep -q 'drawers' "$BL_VILLE/$page.tmp"; then
+              mv "$BL_VILLE/$page.tmp" "$BL_VILLE/$page"
+            else
+              echo "::warning::Consultation indisponible pour $page"
+            fi
+          done
+      - name: Tester et compiler la version d’essai
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+      - name: Bilan des tests
+        if: always()
+        run: |
           python3 - <<'PY'
-          import json
-          data = json.load(open("pois"))
-          print("Catalogue municipal", type(data).__name__, len(data))
-          assert len(data) > 0
+          import glob, xml.etree.ElementTree as ET
+          results = [ET.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          for node in results:
+              for line in node.findtext('system-out','').splitlines():
+                  if line.startswith('Municipal '): print(line)
+              for case in node.findall('testcase'):
+                  if case.find('failure') is not None: print(case.attrib['name'],case.find('failure').get('message','')[:600])
+          for key in ['tests','skipped','failures','errors']: print(key,sum(int(n.get(key,0)) for n in results))
           PY
+      - name: Vérifier le paquet et la signature de test
+        run: |
+          set -euo pipefail
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)")
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9.lieux'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Blainville Lieux'" "$RUNNER_TEMP/badging"
+          if grep -Eq 'application-debuggable|REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"; then exit 1; fi
+          cp "$apk" Blainville-Lieux.apk
+          sha256sum Blainville-Lieux.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Catalogue-municipal
-          path: catalogue
-          retention-days: 1
+          name: Blainville-Lieux
+          path: Blainville-Lieux.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Préparer le dépôt indépendant pour clonage hors ligne
+        run: |
+          git bundle create Blainville-Lieux.bundle HEAD refs/heads/preview/lieux
+          git bundle verify Blainville-Lieux.bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Depot-Blainville-Lieux
+          path: Blainville-Lieux.bundle
+          if-no-files-found: error
+          retention-days: 14

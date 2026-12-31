@@ -1,3 +1,13 @@
+# Blainville Lieux · Essai indépendant
+
+Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Lieux** s’ouvre au démarrage. Le paquet Android se termine par `.lieux`. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+
+La [carte interactive de la Ville de Blainville](https://blainville.ca/carte-interactive) fournit les noms, les coordonnées et les catégories. L’extrait hors ligne du 31 décembre 2026 contient 119 points municipaux et de parcs, regroupés en 103 fiches. Les tracés et les supports à vélos isolés sont exclus. Les horaires et les coordonnées de contact sont chargés à la demande. La présence d’un équipement ne garantit pas son ouverture. Consultez **Loisirs** pour l’état des glaces et des terrains de baseball.
+
+Les liens de téléchargement de la documentation ci-dessous visent uniquement la version publique. Pour tester cette branche, utilisez l’artefact **Blainville-Lieux** du workflow d’essai.
+
+---
+
 # Stationnement Blainville
 
 Application Android gratuite, sans compte et sans publicité. Consultez les règles de stationnement hivernal de nuit à Blainville, du **15 novembre au 21 mars** de **minuit à 7 h**, et retrouvez les patinoires et les terrains de baseball dans l’onglet **Loisirs**.

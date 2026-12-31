@@ -72,7 +72,7 @@ internal fun MapLegend(dismiss: () -> Unit) {
 }
 
 @Composable
-private fun LegendRow(label: String, hint: String? = null, symbol: @Composable () -> Unit) {
+internal fun LegendRow(label: String, hint: String? = null, symbol: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 5.dp)
         .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -122,7 +122,7 @@ private fun SectionTitle(label: String, divider: Boolean = false) {
 }
 
 @Composable
-private fun MapPanel(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+internal fun MapPanel(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val colors = MaterialTheme.colorScheme
         Surface(Modifier.padding(horizontal = 16.dp, vertical = 24.dp).widthIn(max = 480.dp).fillMaxWidth(),

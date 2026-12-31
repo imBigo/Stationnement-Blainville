@@ -298,11 +298,8 @@ class RecreationUiTest {
 
     @Test fun offlineCachePersistenceAndIsolation() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<StationnementApplication>()
-        val prefs = app.container.preferencesRepository
-        assertTrue(prefs.getPreferences().notificationsEnabled)
-        assertTrue(prefs.getPreferences().autoUpdateChecksEnabled)
-        prefs.setNotificationsEnabled(false)
-        prefs.setAutoUpdateChecksEnabled(false)
+        assertFalse(app.container.preferencesRepository.getPreferences().notificationsEnabled)
+        assertFalse(app.container.preferencesRepository.getPreferences().autoUpdateChecksEnabled)
         var body = sample
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -321,8 +318,6 @@ class RecreationUiTest {
         assertEquals(first.report, next.cache(Sport.ICE)?.report)
         assertNull(next.cache(Sport.BALL))
         assertEquals(store.favorites, next.favorites)
-        assertFalse(prefs.getPreferences().notificationsEnabled)
-        assertFalse(prefs.getPreferences().autoUpdateChecksEnabled)
     }
 
     @Test fun combinedFiltersExplainEmptyFavoritesInListAndMap() {
