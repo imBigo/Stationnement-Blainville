@@ -35,8 +35,7 @@ class ParkingNotificationRobolectricTest {
         assertEquals("Côté PAIR", alert.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(status, alert.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         val expanded = alert.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
-        assertEquals(status, expanded.lineSequence().first())
-        assertTrue(expanded.contains("0, 2, 4, 6 ou 8"))
+        assertEquals("$status\nAdresses paires seulement\nNuit du 22 au 23 décembre · De minuit à 7 h", expanded)
         assertEquals("Voir les restrictions", alert.actions.single().title.toString())
     }
 }
