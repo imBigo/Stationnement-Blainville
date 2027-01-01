@@ -75,5 +75,17 @@ class CityLayersTest {
         rule.onNodeWithText("1 · Fontainebleau").assertIsDisplayed()
         rule.onNodeWithContentDescription("Tous les districts").performClick()
         rule.onNodeWithTag("layer_caption").assertDoesNotExist()
+        rule.runOnIdle {
+            layers.choice = LayerChoice(bikes = setOf(CycleKind.UNFRIENDLY), markers = false)
+        }
+        val route = data.sections.first { it.kind == CycleKind.UNFRIENDLY }.points.first()
+        map.performTouchInput {
+            click(Offset((bounds.width / 2 + (route.x - camera.center.x) * camera.worldSize * density).toFloat(),
+                (bounds.height / 2 + (route.y - camera.center.y) * camera.worldSize * density).toFloat()))
+        }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Non conviviale").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Fermer le tracé").performClick()
+        rule.onNodeWithTag("layer_caption").assertDoesNotExist()
     }
 }

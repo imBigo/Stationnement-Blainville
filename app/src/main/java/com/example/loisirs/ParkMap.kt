@@ -3,7 +3,6 @@ package com.example.loisirs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -110,7 +108,8 @@ internal fun <T : MapTarget> CityMap(
     val choice = settings.choice
     val data = settings.data
     val district = data?.districts?.firstOrNull { it.number == choice.selected }
-    var route by remember(choice) { mutableStateOf<CycleKind?>(null) }
+    var route by remember { mutableStateOf<CycleKind?>(null) }
+    LaunchedEffect(choice) { route = null }
     var credits by remember { mutableStateOf(false) }
     if (credits) MapCredits { credits = false }
     var fix by remember { mutableStateOf<MapFix?>(null) }
@@ -136,6 +135,12 @@ internal fun <T : MapTarget> CityMap(
         }
         // Empty filters retain the camera and context markers. Non-empty results can be framed.
         var camera by remember { mutableStateOf(initial) }
+        var previousOverview by remember { mutableStateOf(initial) }
+        LaunchedEffect(initial) {
+            // Extend the overview for Route verte south of the city. Keep a manual zoom unchanged.
+            if (camera == previousOverview) camera = initial
+            previousOverview = initial
+        }
         LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height, district) {
             val target = pins.firstOrNull { it.mapKey == focus }
             camera = when {
@@ -156,11 +161,10 @@ internal fun <T : MapTarget> CityMap(
         DisposableEffect(taps) { onDispose { taps.cancel() } }
         // Hit-test only after the double-tap window. Children (markers and controls)
         // get first refusal, and the existing gesture handler owns every multi-touch.
-        val identify = if (!choice.active || data == null) Modifier else Modifier.pointerInput(taps, choice, data) {
-            detectTapGestures { at ->
+        val identify by rememberUpdatedState<(Double, Double) -> Unit> { x, y ->
+            if (choice.active && data != null) {
                 val snapshot = camera
-                val point = World(snapshot.center.x + (at.x - size.width / 2.0) / (density * snapshot.worldSize),
-                    snapshot.center.y + (at.y - size.height / 2.0) / (density * snapshot.worldSize))
+                val point = World(snapshot.center.x + x / snapshot.worldSize, snapshot.center.y + y / snapshot.worldSize)
                 taps.activate {
                     if (camera != snapshot || settings.choice != choice) return@activate
                     val bike = data.routeAt(point, choice.bikes, snapshot.worldSize)
@@ -174,12 +178,11 @@ internal fun <T : MapTarget> CityMap(
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
                 .testTag("map_viewport")
-                .then(identify)
-                .mapGestures(taps, tick) { dx, dy, scale, x, y ->
+                .mapGestures(taps, tick, { x, y -> identify(x, y) }) { dx, dy, scale, x, y ->
                     route = null
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
-                BaseMap(current, width, height, fetchTile, tick)
+                BaseMap(current, width, height, fetchTile, tick, choice.active)
                 if (choice.active && data != null) MunicipalLayers(data, choice, current, layers.map { it.anchor })
                 MapOverlay(current, outline, fix)
                 for ((cluster, anchor) in layers) {
@@ -199,6 +202,23 @@ internal fun <T : MapTarget> CityMap(
                     }
                 }
                 fix?.let { PositionDot(current, it) }
+                if (choice.active) {
+                    Surface(checked = choice.markers, onCheckedChange = {
+                        tick()
+                        settings.choice = choice.copy(markers = it)
+                    }, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).testTag("map_markers"),
+                        shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp,
+                        color = if (choice.markers) colors.primaryContainer else colors.surface,
+                        contentColor = if (choice.markers) colors.onPrimaryContainer else colors.onSurface) {
+                        Row(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(if (choice.markers) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                null, Modifier.size(18.dp))
+                            Text("Repères", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
                 val center = pins.singleOrNull {
                     it.world == camera.center && camera.zoom >= 14
                 }
@@ -256,7 +276,7 @@ internal fun <T : MapTarget> CityMap(
 
 @Composable
 private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
-    fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit) {
+    fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit, layersActive: Boolean) {
     val wanted = camera.visibleTiles(width, height)
     var tiles by remember { mutableStateOf(wanted) }
     var retry by remember { mutableIntStateOf(0) }
@@ -296,7 +316,8 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
         if (dark) drawRect(Color(0x440F172A))
     }
     if (wanted.any { it in failed }) {
-        Surface(modifier = Modifier.align(Alignment.BottomCenter).padding(4.dp),
+        Surface(modifier = Modifier.align(Alignment.BottomCenter)
+            .padding(bottom = if (layersActive) 60.dp else 4.dp),
             shape = RoundedCornerShape(12.dp)) {
             TextButton(onClick = {
                 tick()

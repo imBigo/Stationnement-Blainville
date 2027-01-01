@@ -232,6 +232,7 @@ class RecreationUiTest {
         assertTrue(initial.isNotEmpty())
         val marker = rule.onNodeWithTag("pin_parc equestre")
         val reset = rule.onNodeWithContentDescription("Voir tous les parcs")
+        reset.assertIsNotEnabled()
         // First finger on the clickable pin, then a quick pinch out.
         marker.performTouchInput {
             down(0, center)
@@ -243,7 +244,7 @@ class RecreationUiTest {
         settle()
         rule.onNodeWithTag("park_details").assertDoesNotExist()
         reset.assertIsEnabled()
-        assertTrue(fetched.any { it.zoom > initial.first().zoom })
+        assertTrue("Before pinch: $initial, after: $fetched", fetched.any { it.zoom > initial.first().zoom })
         val countAfterZoom = fetched.size
         reset.performClick()
         settle()

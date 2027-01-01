@@ -96,7 +96,8 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
         }) {
             LayerSwitch("Districts", "districts_switch", draft.districts) {
                 tick()
-                draft = draft.copy(districts = it, selected = null)
+                // In the city overview, place clusters cover most district numbers.
+                draft = draft.copy(districts = it, selected = null, markers = !it)
                 expanded = false
             }
             if (draft.districts) {
@@ -130,7 +131,7 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                         }
                     }
                 }
-                Text("Touche un district sur la carte pour le voir de plus près.",
+                Text("Touche un district pour le voir de plus près. Le bouton « Repères » permet de retrouver les lieux.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
