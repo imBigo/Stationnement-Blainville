@@ -1,0 +1,1 @@
+• Sur la carte, toucher un district déjà sélectionné le garde en surbrillance. Pour le retirer, décoche-le dans Couches → Districts.

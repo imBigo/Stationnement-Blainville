@@ -60,7 +60,7 @@ internal fun MapLegend(tick: () -> Unit, choice: LayerChoice, dismiss: () -> Uni
 
 @Composable
 internal fun MapReferenceRows(choice: LayerChoice) {
-    LegendRow("Couches", "Affiche les districts et les pistes cyclables. Touche un district pour l’ajouter ou le retirer, ou une piste pour en voir le type.") {
+    LegendRow("Couches", "Touche un district pour l’ajouter. Pour le retirer, décoche-le dans « Couches ». Touche une piste pour en voir le type.") {
         Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary)
     }
     if (choice.districts) LegendRow("Districts", "Le numéro correspond au district de la Ville.") {

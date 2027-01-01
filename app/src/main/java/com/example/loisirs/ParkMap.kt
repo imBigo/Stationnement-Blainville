@@ -109,6 +109,7 @@ internal fun <T : MapTarget> CityMap(
     val outline = remember(resources) { municipalOutline(resources) }
     val choice = settings.choice
     val data = settings.data
+    val displayChoice = remember(choice, data) { choice.forMap(data?.districts?.size ?: 0) }
     val selection = remember(data, choice.selectedDistricts, choice.districts) {
         if (choice.districts) data?.districts.orEmpty().filter { it.number in choice.selectedDistricts }
         else emptyList()
@@ -149,6 +150,7 @@ internal fun <T : MapTarget> CityMap(
         LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height, selection) {
             val target = pins.firstOrNull { it.mapKey == focus }
             camera = when {
+                selection.isNotEmpty() && displayChoice.selectedDistricts.isEmpty() -> initial
                 selection.isNotEmpty() -> Camera.fit(selection.flatMap { it.boundary }, width, height)
                 target != null -> Camera(target.world, 15.0)
                 muted -> camera
@@ -174,11 +176,10 @@ internal fun <T : MapTarget> CityMap(
                     if (camera != snapshot || settings.choice != choice) return@activate
                     val bike = data.routeAt(point, choice.bikes, snapshot.worldSize)
                     val area = if (choice.districts && bike == null) data.districtAt(point) else null
-                    if (bike != null || area != null) tick()
+                    val next = if (area != null) choice.addDistrict(area.number) else choice
+                    if (bike != null || next != choice) tick()
                     route = bike
-                    if (area != null) {
-                        settings.choice = choice.toggleDistrict(area.number).forMap(data.districts.size)
-                    }
+                    if (next != choice) settings.choice = next
                 }
             }
         }
@@ -191,7 +192,7 @@ internal fun <T : MapTarget> CityMap(
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
                 BaseMap(current, width, height, fetchTile, tick, choice.customized)
-                if (choice.hasOverlays && data != null) MunicipalLayers(data, choice, current, layers.map { it.anchor })
+                if (choice.hasOverlays && data != null) MunicipalLayers(data, displayChoice, current, layers.map { it.anchor })
                 MapOverlay(current, outline, fix)
                 for ((cluster, anchor) in layers) {
                     val x = width / 2 + (anchor.x - current.center.x) * current.worldSize

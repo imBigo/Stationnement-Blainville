@@ -106,13 +106,23 @@ class CityLayersTest {
         assertEquals(11, all.toggleDistrict(3).forMap(data.districts.size).selectedDistricts.size)
     }
 
+    @Test fun tappingAnySelectedDistrictKeepsAllTwelveAndOtherLayers() {
+        val initial = LayerChoice(districts = true, markers = false, bikes = setOf(CycleKind.GREEN))
+        val all = data.districts.fold(initial) { c, d -> c.addDistrict(d.number) }
+        assertEquals((1..12).toSet(), all.selectedDistricts)
+        assertEquals(initial, all.forMap(data.districts.size))
+        for (d in data.districts) assertEquals(all, all.addDistrict(d.number))
+        assertEquals(all.selectedDistricts - 6, all.toggleDistrict(6).selectedDistricts)
+    }
+
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Test fun mapTapsAddAndRemoveDistrictsUsingTheCombinedCamera() {
+    @Test fun tappingSelectedDistrictsKeepsTheSelectionWithoutExtraHaptics() {
         val layers = MapLayerState(LayerChoice(districts = true, markers = false,
             selectedDistricts = setOf(1))).also { it.data = data }
+        var ticks = 0
         rule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
-                CityMap<Place>(emptyList(), null, 0, { null }, {}, {}, false, false, "Recentrer", layers) { _, _, _ -> }
+                CityMap<Place>(emptyList(), null, 0, { null }, { ticks++ }, {}, false, false, "Recentrer", layers) { _, _, _ -> }
             }
         }
         val map = rule.onNodeWithTag("map_viewport")
@@ -128,11 +138,22 @@ class CityLayersTest {
             rule.mainClock.advanceTimeBy(500)
         }
         rule.onNodeWithText("1 · Fontainebleau").assertIsDisplayed()
+        tap(1, setOf(1))
+        rule.runOnIdle {
+            assertEquals(setOf(1), layers.choice.selectedDistricts)
+            assertEquals(0, ticks)
+        }
         tap(2, setOf(1))
         rule.onNodeWithText("Districts 1 et 2").assertIsDisplayed()
         tap(1, setOf(1, 2))
-        rule.onNodeWithText("2 · de la Côte-Saint-Louis").assertIsDisplayed()
-        rule.runOnIdle { assertEquals(setOf(2), layers.choice.selectedDistricts) }
+        tap(2, setOf(1, 2))
+        rule.onNodeWithText("Districts 1 et 2").assertIsDisplayed()
+        rule.runOnIdle {
+            assertEquals(setOf(1, 2), layers.choice.selectedDistricts)
+            assertEquals(1, ticks)
+        }
+        rule.onNodeWithContentDescription("Tous les districts").performClick()
+        rule.onNodeWithTag("layer_caption").assertDoesNotExist()
     }
 
     @Test fun independentCycleSectionsAreHitTestedOnlyWhenVisible() {

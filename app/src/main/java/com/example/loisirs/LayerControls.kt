@@ -38,7 +38,11 @@ internal data class LayerChoice(
             else selectedDistricts + number,
     )
 
-    // Keep the last check visible in the picker until the user applies the choice.
+    // Only the checkbox can remove a district. A map tap can only add one.
+    fun addDistrict(number: Int) = if (number in selectedDistricts) this
+        else copy(selectedDistricts = selectedDistricts + number)
+
+    // Draw all twelve as an overview while keeping explicit choices in the picker.
     fun forMap(total: Int) = if (selectedDistricts.size == total || !districts) {
         copy(selectedDistricts = emptySet())
     } else this
@@ -115,7 +119,7 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                 }) { Text("Réinitialiser") }
                 Button(onClick = {
                     tick()
-                    state.choice = draft.forMap(names.size)
+                    state.choice = draft
                     open = false
                 }, enabled = data != null, modifier = Modifier.weight(1f).testTag("layers_apply")) {
                     Text("Voir la carte")
@@ -140,7 +144,7 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     onToggle = { tick(); draft = draft.toggleDistrict(it) },
                 )
                 Text(if (draft.markers) "Masque les repères pour mieux voir les numéros des districts."
-                    else "Touche un district sur la carte pour l’ajouter ou le retirer.",
+                    else "Touche un district sur la carte pour l’ajouter. Décoche-le ici pour le retirer.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
