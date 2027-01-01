@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.test.core.app.ApplicationProvider
 import com.example.StationnementApplication
 import com.example.domain.AppThemeMode
@@ -82,6 +83,56 @@ class CityLayersTest {
             assertEquals(number, data.districtAt(parkPoints.getValue(park).project())?.number)
         }
         assertNull(data.districtAt(ParkPoint(45.62, -73.94).project()))
+    }
+
+    @Test fun districtSelectionSurvivesRestorationWithIndependentLayers() {
+        val restoration = StateRestorationTester(rule)
+        lateinit var state: MapLayerState
+        restoration.setContent { state = rememberMapLayers() }
+        val choice = LayerChoice(districts = true, selectedDistricts = setOf(1, 6, 12),
+            markers = false, bikes = setOf(CycleKind.GREEN, CycleKind.ROAD))
+        rule.runOnIdle { state.choice = choice }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { assertEquals(choice, state.choice) }
+    }
+
+    @Test fun deselectingLastDistrictAndChoosingAllTwelveRestoreTheOverview() {
+        val initial = LayerChoice(districts = true, markers = false, bikes = setOf(CycleKind.GREEN))
+        val one = initial.toggleDistrict(8)
+        assertEquals(initial, one.toggleDistrict(8))
+        val all = data.districts.fold(initial) { c, d -> c.toggleDistrict(d.number) }
+        assertEquals(12, all.selectedDistricts.size)
+        assertEquals(initial, all.forMap(data.districts.size))
+        assertEquals(11, all.toggleDistrict(3).forMap(data.districts.size).selectedDistricts.size)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun mapTapsAddAndRemoveDistrictsUsingTheCombinedCamera() {
+        val layers = MapLayerState(LayerChoice(districts = true, markers = false,
+            selectedDistricts = setOf(1))).also { it.data = data }
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                CityMap<Place>(emptyList(), null, 0, { null }, {}, {}, false, false, "Recentrer", layers) { _, _, _ -> }
+            }
+        }
+        val map = rule.onNodeWithTag("map_viewport")
+        val bounds = map.fetchSemanticsNode().boundsInRoot
+        val density = rule.density.density.toDouble()
+        fun tap(number: Int, visible: Set<Int>) {
+            val points = data.districts.filter { it.number in visible }.flatMap { it.boundary }
+            val camera = Camera.fit(points, bounds.width / density, bounds.height / density)
+            val label = data.districts.single { it.number == number }.label
+            val point = Offset((bounds.width / 2 + (label.x - camera.center.x) * camera.worldSize * density).toFloat(),
+                (bounds.height / 2 + (label.y - camera.center.y) * camera.worldSize * density).toFloat())
+            map.performTouchInput { click(point) }
+            rule.mainClock.advanceTimeBy(500)
+        }
+        rule.onNodeWithText("1 · Fontainebleau").assertIsDisplayed()
+        tap(2, setOf(1))
+        rule.onNodeWithText("Districts 1 et 2").assertIsDisplayed()
+        tap(1, setOf(1, 2))
+        rule.onNodeWithText("2 · de la Côte-Saint-Louis").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(setOf(2), layers.choice.selectedDistricts) }
     }
 
     @Test fun independentCycleSectionsAreHitTestedOnlyWhenVisible() {

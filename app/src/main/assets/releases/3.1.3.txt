@@ -1,0 +1,2 @@
+• Dans Carte → Couches → Districts, coche un ou plusieurs districts. « Voir la carte » les cadre ensemble.
+• Sur la carte, touche une zone pour l’ajouter ou la retirer. Le X réaffiche tous les districts sans changer les pistes ni les repères.

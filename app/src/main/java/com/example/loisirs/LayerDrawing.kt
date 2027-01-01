@@ -76,18 +76,19 @@ internal fun BoxScope.MunicipalLayers(
         }) {
             if (choice.districts) {
                 for ((district, path) in paths.districts) {
-                    val opacity = when (choice.selected) {
-                        null -> if (choice.bikes.isEmpty()) 0.24f else 0.14f
-                        district.number -> 0.29f
+                    val opacity = when {
+                        choice.selectedDistricts.isEmpty() -> if (choice.bikes.isEmpty()) 0.24f else 0.14f
+                        district.number in choice.selectedDistricts -> 0.29f
                         else -> 0.045f
                     }
                     drawPath(path, district.color.copy(alpha = opacity))
                     drawPath(path, Color(0xBFFFFFFF), style = Stroke(2.7f * unit))
                     drawPath(path, Color(0xCF474567), style = Stroke(1.15f * unit))
                 }
-                choice.selected?.let { id ->
-                    val district = data.districts.first { it.number == id }
-                    drawPath(paths.districts.getValue(district), district.color, style = Stroke(2.8f * unit))
+                for ((district, path) in paths.districts) {
+                    if (district.number in choice.selectedDistricts) {
+                        drawPath(path, district.color, style = Stroke(2.8f * unit))
+                    }
                 }
             }
             val width = if (camera.zoom < 13) 1.8f else 2.8f
@@ -103,7 +104,7 @@ internal fun BoxScope.MunicipalLayers(
         // District numbers have their own shape and never cover a place badge.
         val drawn = mutableListOf<Offset>()
         for (district in data.districts) {
-            if (choice.selected != null && choice.selected != district.number) continue
+            if (choice.selectedDistricts.isNotEmpty() && district.number !in choice.selectedDistricts) continue
             val at = screen(district.label)
             if (at.x !in 0f..size.width || at.y !in 0f..size.height) continue
             if (anchors.any { (screen(it) - at).getDistance() < 39.dp.toPx() }) continue

@@ -109,7 +109,10 @@ internal fun <T : MapTarget> CityMap(
     val outline = remember(resources) { municipalOutline(resources) }
     val choice = settings.choice
     val data = settings.data
-    val district = data?.districts?.firstOrNull { it.number == choice.selected }
+    val selection = remember(data, choice.selectedDistricts, choice.districts) {
+        if (choice.districts) data?.districts.orEmpty().filter { it.number in choice.selectedDistricts }
+        else emptyList()
+    }
     var route by remember { mutableStateOf<CycleKind?>(null) }
     LaunchedEffect(choice) { route = null }
     var credits by remember { mutableStateOf(false) }
@@ -143,10 +146,10 @@ internal fun <T : MapTarget> CityMap(
             if (camera == previousOverview) camera = initial
             previousOverview = initial
         }
-        LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height, district) {
+        LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height, selection) {
             val target = pins.firstOrNull { it.mapKey == focus }
             camera = when {
-                district != null -> Camera.fit(district.boundary, width, height)
+                selection.isNotEmpty() -> Camera.fit(selection.flatMap { it.boundary }, width, height)
                 target != null -> Camera(target.world, 15.0)
                 muted -> camera
                 filtered && positions.isNotEmpty() -> Camera.fit(positions, width, height)
@@ -173,7 +176,9 @@ internal fun <T : MapTarget> CityMap(
                     val area = if (choice.districts && bike == null) data.districtAt(point) else null
                     if (bike != null || area != null) tick()
                     route = bike
-                    if (area != null) settings.choice = choice.copy(selected = area.number)
+                    if (area != null) {
+                        settings.choice = choice.toggleDistrict(area.number).forMap(data.districts.size)
+                    }
                 }
             }
         }
@@ -226,17 +231,17 @@ internal fun <T : MapTarget> CityMap(
                     it.world == camera.center && camera.zoom >= 14
                 }
                 val bike = route
-                if (bike != null || district != null) {
+                if (bike != null || selection.isNotEmpty()) {
                     Surface(modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("layer_caption"),
                         shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp) {
                         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (bike != null) RouteSample(bike)
-                            Text(bike?.label ?: district?.title.orEmpty(), Modifier.weight(1f, fill = false),
+                            Text(bike?.label ?: selection.selectionTitle(), Modifier.weight(1f, fill = false),
                                 style = MaterialTheme.typography.labelLarge)
                             IconButton(onClick = {
                                 tick()
-                                if (bike != null) route = null else settings.choice = choice.copy(selected = null)
+                                if (bike != null) route = null else settings.choice = choice.copy(selectedDistricts = emptySet())
                             }) { Icon(Icons.Rounded.Close, if (bike != null) "Fermer le tracé" else "Tous les districts") }
                         }
                     }
@@ -263,9 +268,9 @@ internal fun <T : MapTarget> CityMap(
                 IconButton(onClick = {
                     tick()
                     route = null
-                    settings.choice = choice.copy(selected = null)
+                    settings.choice = choice.copy(selectedDistricts = emptySet())
                     camera = initial
-                }, enabled = current != initial || district != null) {
+                }, enabled = current != initial || selection.isNotEmpty()) {
                     Icon(Icons.Rounded.CenterFocusStrong, resetLabel)
                 }
                 IconButton(onClick = { tick(); camera = current.move(0.0, 0.0, 0.5, 0.0, 0.0) },

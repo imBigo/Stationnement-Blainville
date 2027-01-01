@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.blainvilleparking.k7m2x9.lieux.v312"
+    applicationId = "com.aistudio.blainvilleparking.k7m2x9.lieux.v313"
     minSdk = 24
     targetSdk = 37
-    versionCode = 26
-    versionName = "3.1.2"
+    versionCode = 27
+    versionName = "3.1.3"
 
     buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"imBigo/Stationnement-Blainville\"")
     buildConfigField("String", "EXPECTED_APK_FILENAME", "\"Stationnement-Blainville.apk\"")

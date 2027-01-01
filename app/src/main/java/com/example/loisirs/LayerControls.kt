@@ -4,14 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,12 +25,30 @@ import kotlinx.coroutines.withContext
 
 internal data class LayerChoice(
     val districts: Boolean = false,
-    val selected: Int? = null,
+    // An empty set shows the whole city when the district layer is enabled.
+    val selectedDistricts: Set<Int> = emptySet(),
     val bikes: Set<CycleKind> = emptySet(),
     val markers: Boolean = true,
 ) {
     val hasOverlays get() = districts || bikes.isNotEmpty()
     val customized get() = hasOverlays || !markers
+
+    fun toggleDistrict(number: Int) = copy(
+        selectedDistricts = if (number in selectedDistricts) selectedDistricts - number
+            else selectedDistricts + number,
+    )
+
+    // Keep the last check visible in the picker until the user applies the choice.
+    fun forMap(total: Int) = if (selectedDistricts.size == total || !districts) {
+        copy(selectedDistricts = emptySet())
+    } else this
+}
+
+internal fun List<District>.selectionTitle(): String = when (size) {
+    0 -> "Tous les districts"
+    1 -> first().title
+    in 2..4 -> "Districts " + dropLast(1).joinToString(", ") { it.number.toString() } + " et ${last().number}"
+    else -> "$size districts sélectionnés"
 }
 
 internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
@@ -39,21 +56,31 @@ internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
     var data by mutableStateOf<CityLayers?>(null)
 
     fun revealMarker() {
-        choice = choice.copy(markers = true, selected = null)
+        choice = choice.copy(markers = true, selectedDistricts = emptySet())
     }
 }
 
 // Shared across Explorer sections. Only small display preferences belong in saved state.
 @Composable
 internal fun rememberMapLayers(): MapLayerState {
-    val state = rememberSaveable(saver = listSaver<MapLayerState, Int>(
-        save = { state ->
+    val state = rememberSaveable(saver = mapSaver(
+        save = { state: MapLayerState ->
             val c = state.choice
-            listOf(if (c.districts) c.selected ?: 0 else -1, if (c.markers) 1 else 0) + c.bikes.map { it.id }
+            mapOf(
+                "districts" to c.districts,
+                "selected" to c.selectedDistricts.toIntArray(),
+                "markers" to c.markers,
+                "bikes" to c.bikes.map { it.id }.toIntArray(),
+            )
         },
         restore = { saved ->
-            MapLayerState(LayerChoice(saved[0] >= 0, saved[0].takeIf { it > 0 },
-                CycleKind.entries.filter { it.id in saved.drop(2) }.toSet(), saved[1] == 1))
+            val bikeIds = saved["bikes"] as IntArray
+            MapLayerState(LayerChoice(
+                districts = saved["districts"] as Boolean,
+                selectedDistricts = (saved["selected"] as IntArray).toSet(),
+                markers = saved["markers"] as Boolean,
+                bikes = CycleKind.entries.filter { it.id in bikeIds }.toSet(),
+            ))
         },
     )) { MapLayerState() }
     val assets = LocalContext.current.assets
@@ -77,7 +104,6 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
         var expanded by remember { mutableStateOf(false) }
         val colors = MaterialTheme.colorScheme
         val names = data?.districts.orEmpty()
-        val current = names.firstOrNull { it.number == draft.selected }
         SlidingSheet("Couches de la carte", "map_layers", tick, { open = false }, footer = {
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -89,7 +115,7 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                 }) { Text("Réinitialiser") }
                 Button(onClick = {
                     tick()
-                    state.choice = draft
+                    state.choice = draft.forMap(names.size)
                     open = false
                 }, enabled = data != null, modifier = Modifier.weight(1f).testTag("layers_apply")) {
                     Text("Voir la carte")
@@ -103,42 +129,18 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
             }
             LayerSwitch("Districts", "districts_switch", draft.districts) {
                 tick()
-                draft = draft.copy(districts = it, selected = null)
+                draft = draft.copy(districts = it, selectedDistricts = emptySet())
                 expanded = false
             }
             if (draft.districts) {
-                Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
-                    Column {
-                        Row(Modifier.fillMaxWidth().testTag("district_picker")
-                            .clickable { tick(); expanded = !expanded }
-                            .heightIn(min = 50.dp).padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(current?.title ?: "Tous les districts", Modifier.weight(1f),
-                                color = colors.primary, style = MaterialTheme.typography.titleSmall)
-                            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-                        }
-                        if (expanded) Column(Modifier.selectableGroup()) {
-                            for (option in listOf(null) + names) {
-                                val selected = option == current
-                                Row(Modifier.fillMaxWidth().testTag("district_${option?.number ?: 0}")
-                                    .selectable(selected, role = Role.RadioButton) {
-                                        tick()
-                                        draft = draft.copy(selected = option?.number)
-                                        expanded = false
-                                    }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected, onClick = null)
-                                    if (option != null) Box(Modifier.size(12.dp)
-                                        .background(option.color, RoundedCornerShape(3.dp)))
-                                    Text(option?.title ?: "Tous les districts", style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                    }
-                }
+                DistrictPicker(
+                    districts = names, selected = draft.selectedDistricts, expanded = expanded,
+                    onExpand = { tick(); expanded = !expanded },
+                    onAll = { tick(); draft = draft.copy(selectedDistricts = emptySet()) },
+                    onToggle = { tick(); draft = draft.toggleDistrict(it) },
+                )
                 Text(if (draft.markers) "Masque les repères pour mieux voir les numéros des districts."
-                    else "Touche un district sur la carte pour le voir de plus près.",
+                    else "Touche un district sur la carte pour l’ajouter ou le retirer.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
@@ -165,6 +167,58 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     RouteSample(kind)
                     Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Checkbox(checked, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DistrictPicker(
+    districts: List<District>, selected: Set<Int>, expanded: Boolean,
+    onExpand: () -> Unit, onAll: () -> Unit, onToggle: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val all = selected.isEmpty() || selected.size == districts.size
+    val summary = when {
+        expanded && all -> "Choisir les districts"
+        expanded && selected.size == 1 -> "1 district sélectionné"
+        expanded -> "${selected.size} districts sélectionnés"
+        all -> "Tous les districts"
+        else -> districts.filter { it.number in selected }.selectionTitle()
+    }
+    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
+        Column {
+            Row(Modifier.fillMaxWidth().testTag("district_picker")
+                .clickable(onClickLabel = if (expanded) "Replier" else "Développer", onClick = onExpand)
+                .heightIn(min = 50.dp).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(summary, Modifier.weight(1f), color = colors.primary,
+                    style = MaterialTheme.typography.titleSmall)
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            }
+            if (expanded) {
+                HorizontalDivider(color = colors.outlineVariant)
+                Row(Modifier.fillMaxWidth().testTag("district_0")
+                    .selectable(all, role = Role.Button, onClick = onAll)
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp), tint = colors.primary)
+                    Text("Tous les districts", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    if (all) Icon(Icons.Rounded.Check, null, tint = colors.primary)
+                }
+                for (district in districts) {
+                    val checked = district.number in selected
+                    Row(Modifier.fillMaxWidth().testTag("district_${district.number}")
+                        .toggleable(checked, role = Role.Checkbox) { onToggle(district.number) }
+                        .heightIn(min = 48.dp).padding(start = 16.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).background(district.color, RoundedCornerShape(3.dp)))
+                        Text(district.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Checkbox(checked, onCheckedChange = null)
+                    }
                 }
             }
         }
