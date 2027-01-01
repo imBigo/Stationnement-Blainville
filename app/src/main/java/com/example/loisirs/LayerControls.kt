@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.withDarkContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,7 +30,8 @@ internal data class LayerChoice(
     val bikes: Set<CycleKind> = emptySet(),
     val markers: Boolean = true,
 ) {
-    val active get() = districts || bikes.isNotEmpty()
+    val hasOverlays get() = districts || bikes.isNotEmpty()
+    val customized get() = hasOverlays || !markers
 }
 
 internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
@@ -65,7 +67,7 @@ internal fun rememberMapLayers(): MapLayerState {
 internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val choice = state.choice
-    FilterChip(selected = choice.active, onClick = { tick(); open = true },
+    FilterChip(selected = choice.customized, onClick = { tick(); open = true },
         modifier = Modifier.testTag("map_layers"),
         label = { Text("Couches") }, shape = RoundedCornerShape(12.dp),
         leadingIcon = { Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp)) })
@@ -80,24 +82,28 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(enabled = draft.active, onClick = {
+                TextButton(enabled = draft.customized, onClick = {
                     tick()
                     draft = LayerChoice()
                     expanded = false
                 }) { Text("Réinitialiser") }
                 Button(onClick = {
                     tick()
-                    state.choice = if (draft.active) draft else LayerChoice()
+                    state.choice = draft
                     open = false
                 }, enabled = data != null, modifier = Modifier.weight(1f).testTag("layers_apply")) {
                     Text("Voir la carte")
                 }
             }
         }) {
+            // Keep both switches above the expandable list so neither moves out of reach.
+            LayerSwitch("Afficher les repères", "layers_markers", draft.markers) {
+                tick()
+                draft = draft.copy(markers = it)
+            }
             LayerSwitch("Districts", "districts_switch", draft.districts) {
                 tick()
-                // In the city overview, place clusters cover most district numbers.
-                draft = draft.copy(districts = it, selected = null, markers = !it)
+                draft = draft.copy(districts = it, selected = null)
                 expanded = false
             }
             if (draft.districts) {
@@ -131,7 +137,8 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                         }
                     }
                 }
-                Text("Touche un district pour le voir de plus près. Le bouton « Repères » permet de retrouver les lieux.",
+                Text(if (draft.markers) "Masque les repères pour mieux voir les numéros des districts."
+                    else "Touche un district sur la carte pour le voir de plus près.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
@@ -160,26 +167,39 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     Checkbox(checked, onCheckedChange = null)
                 }
             }
-            HorizontalDivider(Modifier.padding(top = 8.dp))
-            LayerSwitch("Afficher les repères", "layers_markers", draft.markers || !draft.active,
-                enabled = draft.active) {
-                tick()
-                draft = draft.copy(markers = it)
-            }
-            Text("Masque les lieux et les installations pour mieux voir les tracés.",
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun LayerSwitch(title: String, tag: String, checked: Boolean, enabled: Boolean = true,
-    change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().testTag(tag).toggleable(checked, enabled = enabled,
-        role = Role.Switch, onValueChange = change).heightIn(min = 54.dp),
+internal fun layerSwitchColors(): SwitchColors {
+    val colors = MaterialTheme.colorScheme
+    return SwitchDefaults.colors(
+        checkedTrackColor = colors.primary,
+        checkedThumbColor = colors.onPrimary,
+        checkedIconColor = colors.primary,
+        uncheckedTrackColor = colors.surfaceVariant,
+        uncheckedThumbColor = colors.onSurfaceVariant,
+        uncheckedBorderColor = colors.onSurfaceVariant,
+    ).withDarkContrast()
+}
+
+@Composable
+private fun LayerSwitch(title: String, tag: String, checked: Boolean, change: (Boolean) -> Unit) {
+    // A single touch target and accessibility action for the label and switch.
+    Row(Modifier.fillMaxWidth().testTag(tag)
+        .toggleable(checked, role = Role.Switch, onValueChange = change).heightIn(min = 54.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold)
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = layerSwitchColors(),
+            thumbContent = if (checked) {
+                { Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
+            } else null,
+        )
     }
 }

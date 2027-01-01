@@ -164,7 +164,7 @@ internal fun <T : MapTarget> CityMap(
         // Hit-test only after the double-tap window. Children (markers and controls)
         // get first refusal, and the existing gesture handler owns every multi-touch.
         val identify by rememberUpdatedState<(Double, Double) -> Unit> { x, y ->
-            if (choice.active && data != null) {
+            if (choice.hasOverlays && data != null) {
                 val snapshot = camera
                 val point = World(snapshot.center.x + x / snapshot.worldSize, snapshot.center.y + y / snapshot.worldSize)
                 taps.activate {
@@ -185,8 +185,8 @@ internal fun <T : MapTarget> CityMap(
                     route = null
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
-                BaseMap(current, width, height, fetchTile, tick, choice.active)
-                if (choice.active && data != null) MunicipalLayers(data, choice, current, layers.map { it.anchor })
+                BaseMap(current, width, height, fetchTile, tick, choice.customized)
+                if (choice.hasOverlays && data != null) MunicipalLayers(data, choice, current, layers.map { it.anchor })
                 MapOverlay(current, outline, fix)
                 for ((cluster, anchor) in layers) {
                     val x = width / 2 + (anchor.x - current.center.x) * current.worldSize
@@ -205,7 +205,7 @@ internal fun <T : MapTarget> CityMap(
                     }
                 }
                 fix?.let { PositionDot(current, it) }
-                if (choice.active) {
+                if (choice.customized) {
                     Surface(checked = choice.markers, onCheckedChange = {
                         tick()
                         settings.choice = choice.copy(markers = it)
@@ -279,7 +279,7 @@ internal fun <T : MapTarget> CityMap(
 
 @Composable
 private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
-    fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit, layersActive: Boolean) {
+    fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit, showMarkerControl: Boolean) {
     val wanted = camera.visibleTiles(width, height)
     var tiles by remember { mutableStateOf(wanted) }
     var retry by remember { mutableIntStateOf(0) }
@@ -320,7 +320,7 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
     }
     if (wanted.any { it in failed }) {
         Surface(modifier = Modifier.align(Alignment.BottomCenter)
-            .padding(bottom = if (layersActive) 60.dp else 4.dp),
+            .padding(bottom = if (showMarkerControl) 60.dp else 4.dp),
             shape = RoundedCornerShape(12.dp)) {
             TextButton(onClick = {
                 tick()

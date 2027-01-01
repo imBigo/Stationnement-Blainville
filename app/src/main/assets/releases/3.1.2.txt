@@ -1,0 +1,3 @@
+• Les interrupteurs de la carte sont plus contrastés. Une coche indique les options activées.
+• Tu peux masquer les repères même sans activer les districts ou les pistes cyclables. Le bouton « Repères » sur la carte les fait réapparaître.
+• Les alertes de stationnement Android et iPhone gardent le côté autorisé et les heures sans énumérer les chiffres des adresses.

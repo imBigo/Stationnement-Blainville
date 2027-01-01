@@ -1,6 +1,9 @@
 package com.example.loisirs
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -21,6 +24,52 @@ class CityLayersTest {
     @get:Rule val rule = createComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<StationnementApplication>()
     private val data by lazy { CityLayers.load(app.assets) }
+
+    @Test fun switchesHaveDistinctThumbsAndVisibleOutlinesInBothThemes() {
+        fun contrast(a: Color, b: Color): Float {
+            val x = a.luminance() + 0.05f
+            val y = b.luminance() + 0.05f
+            return maxOf(x, y) / minOf(x, y)
+        }
+        rule.setContent {
+            for (mode in listOf(AppThemeMode.DARK, AppThemeMode.LIGHT)) {
+                StationnementBlainvilleTheme(themeMode = mode) {
+                    val colors = layerSwitchColors()
+                    val sheet = MaterialTheme.colorScheme.surfaceContainerLow
+                    assertTrue(contrast(colors.uncheckedThumbColor, colors.uncheckedTrackColor) >= 4.5f)
+                    assertTrue(contrast(colors.uncheckedBorderColor, sheet) >= 3f)
+                    assertTrue(contrast(colors.checkedTrackColor, sheet) >= 3f)
+                    assertTrue(contrast(colors.checkedThumbColor, colors.checkedTrackColor) >= 4.5f)
+                    assertTrue(contrast(colors.checkedIconColor, colors.checkedThumbColor) >= 4.5f)
+                }
+            }
+        }
+    }
+
+    @Test fun tappingLabelsAndSwitchesChangesOnlyOneSettingAndTicksOnce() {
+        val state = MapLayerState().also { it.data = data }
+        var ticks = 0
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                LayersButton(state) { ticks++ }
+            }
+        }
+        rule.onNodeWithTag("map_layers").performClick()
+        val markers = rule.onNodeWithTag("layers_markers")
+        val districts = rule.onNodeWithTag("districts_switch")
+        val start = rule.runOnIdle { ticks }
+        markers.assertIsOn().performTouchInput { click(Offset(width * 0.92f, center.y)) }
+        markers.assertIsOff()
+        districts.assertIsOff().performTouchInput { click(Offset(width * 0.1f, center.y)) }
+        districts.assertIsOn()
+        markers.assertIsOff()
+        districts.performTouchInput { click(Offset(width * 0.92f, center.y)) }
+        districts.assertIsOff()
+        markers.assertIsOff().performTouchInput { click(Offset(width * 0.1f, center.y)) }
+        markers.assertIsOn()
+        rule.runOnIdle { assertEquals(start + 4, ticks) }
+        rule.onNodeWithText("Réinitialiser").assertIsNotEnabled()
+    }
 
     @Test fun allDistrictsAreClosedAndTheirNumbersAreInside() {
         assertEquals((1..12).toList(), data.districts.map { it.number })

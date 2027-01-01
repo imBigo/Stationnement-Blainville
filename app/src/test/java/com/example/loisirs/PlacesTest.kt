@@ -132,6 +132,31 @@ class PlacesTest {
         }
     }
 
+    @Test fun hideMarkersOnTheBaseMapAndBringThemBackWithoutOpeningLayers() {
+        render(AppThemeMode.DARK)
+        rule.onNodeWithText("Carte").performClick()
+        val pin = rule.onNodeWithContentDescription("Parc du domaine vert")
+        pin.assertIsDisplayed()
+        val layers = rule.onNodeWithTag("map_layers")
+        layers.performClick()
+        val markers = rule.onNodeWithTag("layers_markers")
+        markers.assertIsEnabled().assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithText("Réinitialiser").assertIsEnabled()
+        rule.onNodeWithTag("layers_apply").assertIsEnabled().performClick()
+        pin.assertDoesNotExist()
+        rule.onNodeWithTag("municipal_layers").assertDoesNotExist()
+        rule.onNodeWithTag("map_viewport").assertIsDisplayed()
+        layers.performClick()
+        markers.assertIsOff()
+        rule.onNodeWithText("Réinitialiser").performClick()
+        markers.assertIsOn()
+        // Closing without applying must leave the map and its shortcut unchanged.
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        rule.onNodeWithTag("map_markers").assertIsOff().performClick()
+        pin.assertIsDisplayed()
+        rule.onNodeWithTag("map_markers").assertDoesNotExist()
+    }
+
     @Test fun combineMapLayersAndRestorePlaceMarkers() {
         render(AppThemeMode.LIGHT)
         rule.onNodeWithText("Carte").performClick()
@@ -143,7 +168,7 @@ class PlacesTest {
         rule.onNodeWithTag("district_12").performScrollTo().performClick()
         rule.onNodeWithTag("cycles_all").performScrollTo().performClick()
         rule.onNodeWithTag("cycle_99").performScrollTo().assertIsOn().performClick()
-        rule.onNodeWithTag("layers_markers").performScrollTo().assertIsOff()
+        rule.onNodeWithTag("layers_markers").performScrollTo().assertIsOn().performClick().assertIsOff()
         rule.onNodeWithTag("layers_apply").performClick()
         rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
         rule.onNodeWithText("12 · Henri-Dunant").assertIsDisplayed()
