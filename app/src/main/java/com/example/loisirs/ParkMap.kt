@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -178,6 +180,7 @@ internal fun <T : MapTarget> CityMap(
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
                 .testTag("map_viewport")
+                .semantics { stateDescription = "Zoom ${current.zoom.roundToInt()} sur 17" }
                 .mapGestures(taps, tick, { x, y -> identify(x, y) }) { dx, dy, scale, x, y ->
                     route = null
                     camera = camera.move(dx, dy, scale, x, y)

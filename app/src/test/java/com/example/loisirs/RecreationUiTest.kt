@@ -209,6 +209,16 @@ class RecreationUiTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun fastPinchOverMarkerWinsAndRevisitingZoomReusesTiles() {
+        checkMarkerZoom(withLayers = false)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
+    @Test fun fastPinchWithRouteVertePreservesMarkerTapsAndCache() {
+        checkMarkerZoom(withLayers = true)
+    }
+
+    private fun checkMarkerZoom(withLayers: Boolean) {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         val fetched = mutableListOf<Tile>()
         val image = testTile()
@@ -219,15 +229,23 @@ class RecreationUiTest {
             }
         }
         fun settle() {
-            rule.mainClock.advanceTimeBy(500)
-            rule.waitForIdle()
+            // The subcomposition must lay out the new camera before the 220 ms tile debounce starts.
+            repeat(5) {
+                rule.mainClock.advanceTimeBy(100)
+                rule.waitForIdle()
+            }
         }
         rule.onNodeWithText("Carte").performClick()
-        rule.onNodeWithTag("map_layers").performClick()
-        rule.onNodeWithTag("cycle_98").performScrollTo().performClick()
-        rule.onNodeWithTag("layers_apply").assertIsEnabled().performClick()
-        rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
+        if (withLayers) {
+            rule.onNodeWithTag("map_layers").performClick()
+            rule.onNodeWithTag("cycle_98").performScrollTo().performClick()
+            rule.onNodeWithTag("layers_apply").assertIsEnabled().performClick()
+            rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
+        }
         settle()
+        fun zoom() = rule.onNodeWithTag("map_viewport").fetchSemanticsNode()
+            .config[SemanticsProperties.StateDescription].split(" ")[1].toInt()
+        val startingZoom = zoom()
         val initial = fetched.toList()
         assertTrue(initial.isNotEmpty())
         val marker = rule.onNodeWithTag("pin_parc equestre")
@@ -244,10 +262,12 @@ class RecreationUiTest {
         settle()
         rule.onNodeWithTag("park_details").assertDoesNotExist()
         reset.assertIsEnabled()
+        assertEquals("Pinch must double the map scale", startingZoom + 1, zoom())
         assertTrue("Before pinch: $initial, after: $fetched", fetched.any { it.zoom > initial.first().zoom })
         val countAfterZoom = fetched.size
         reset.performClick()
         settle()
+        assertEquals(startingZoom, zoom())
         assertEquals(countAfterZoom, fetched.size)
         // The second finger can also land on the marker without opening its sheet.
         marker.performTouchInput {
@@ -260,6 +280,7 @@ class RecreationUiTest {
         settle()
         rule.onNodeWithTag("park_details").assertDoesNotExist()
         reset.assertIsEnabled()
+        assertEquals(startingZoom + 1, zoom())
         assertEquals(countAfterZoom, fetched.size)
         marker.performClick()
         settle()
