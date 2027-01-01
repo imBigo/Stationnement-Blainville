@@ -62,11 +62,10 @@ internal data class Board(
 )
 
 @Composable
-internal fun RecreationRoute(client: OkHttpClient) {
+internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: MutableState<Boolean>) {
     val context = LocalContext.current.applicationContext
     val store = remember(context, client) { FacilityStore(context, client) }
     var stars by remember { mutableStateOf(store.favorites) }
-    var sport by rememberSaveable { mutableStateOf(Sport.ICE) }
     var refresh by remember { mutableIntStateOf(0) }
     var board by remember(sport) { mutableStateOf(Board()) }
 
@@ -94,7 +93,7 @@ internal fun RecreationRoute(client: OkHttpClient) {
             board = board.copy(loading = false, failed = true)
         }
     }
-    RecreationScreen(sport, board, stars, { sport = it }, { updateClock(); refresh++ },
+    RecreationScreen(sport, board, stars, { updateClock(); refresh++ }, mapState = mapState,
         now = now, fetchTile = { MapTiles.fetch(context, it) }) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars
@@ -105,8 +104,9 @@ internal fun RecreationRoute(client: OkHttpClient) {
 @Composable
 internal fun RecreationScreen(
     sport: Sport, board: Board, stars: Set<String>,
-    choose: (Sport) -> Unit, refresh: () -> Unit,
+    refresh: () -> Unit,
     now: LocalDateTime, fetchTile: suspend (Tile) -> ImageBitmap? = { null },
+    mapState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     toggle: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -116,7 +116,7 @@ internal fun RecreationScreen(
     var openOnly by rememberSaveable { mutableStateOf(false) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var details by remember(sport) { mutableStateOf<String?>(null) }
-    var map by rememberSaveable { mutableStateOf(false) }
+    var map by mapState
     var focus by remember(sport) { mutableStateOf<String?>(null) }
     var focusRequest by remember { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
@@ -155,7 +155,12 @@ internal fun RecreationScreen(
         focusRequest++
     }
     val list = rememberLazyListState()
-    LaunchedEffect(sport, query, openOnly, favoritesOnly) { list.scrollToItem(0) }
+    var previousFilters by remember { mutableStateOf(Triple(query, openOnly, favoritesOnly)) }
+    LaunchedEffect(query, openOnly, favoritesOnly) {
+        val filters = Triple(query, openOnly, favoritesOnly)
+        if (filters != previousFilters) list.scrollToItem(0)
+        previousFilters = filters
+    }
     val animate = rememberAnimationsEnabled()
     var addedPark by remember(sport, query, openOnly, favoritesOnly, map) { mutableStateOf<String?>(null) }
     val glow = remember { Animatable(0f) }
@@ -201,35 +206,6 @@ internal fun RecreationScreen(
                 else Icon(Icons.Rounded.Refresh, "Actualiser les installations")
             }
         }
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Sport.entries.forEach { option ->
-                val selected = sport == option
-                Surface(
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
-                    color = if (selected) colors.primaryContainer else colors.surfaceContainer,
-                    contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                ) {
-                    Row(Modifier.selectable(selected, role = Role.Tab, onClick = {
-                        if (!selected) {
-                            tick()
-                            query = ""
-                            searching = false
-                            openOnly = false
-                            favoritesOnly = false
-                            choose(option)
-                        }
-                    }).heightIn(min = 48.dp).padding(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
-                        Icon(if (option == Sport.ICE) Icons.Rounded.IceSkating else Icons.Rounded.SportsBaseball,
-                            null, Modifier.size(19.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text(option.label, style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            }
-        }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val dark = colors.background.luminance() < 0.5f
             val green = if (dark) AuthorizedDark.accent else AuthorizedLight.accent
@@ -248,15 +224,8 @@ internal fun RecreationScreen(
             }
             if (map) {
                 var legend by remember { mutableStateOf(false) }
-                TextButton(
-                    onClick = { tick(); legend = true }, modifier = Modifier.testTag("map_legend"),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                ) {
-                    Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Légende")
-                }
-                if (legend) MapLegend { legend = false }
+                MapLegendButton { tick(); legend = true }
+                if (legend) MapLegend(tick) { legend = false }
             }
         }
         val source: @Composable () -> Unit = {
@@ -346,7 +315,17 @@ internal fun RecreationScreen(
 }
 
 @Composable
-private fun DisplayMode(modifier: Modifier, map: Boolean, switch: (Boolean) -> Unit) {
+internal fun MapLegendButton(open: () -> Unit) {
+    TextButton(onClick = open, modifier = Modifier.testTag("map_legend"),
+        contentPadding = PaddingValues(horizontal = 6.dp)) {
+        Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Légende")
+    }
+}
+
+@Composable
+internal fun DisplayMode(modifier: Modifier, map: Boolean, switch: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier, shape = RoundedCornerShape(28.dp),
         color = colors.surfaceContainer, border = BorderStroke(1.dp, colors.outlineVariant)) {
@@ -378,7 +357,7 @@ internal fun favoriteColor() = if (MaterialTheme.colorScheme.background.luminanc
     Color(0xFFFFD65C) else Color(0xFF805A00)
 
 @Composable
-private fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean,
+internal fun FilterButton(active: Boolean, color: Color, title: String, star: Boolean,
     highlight: Float = 0f, click: () -> Unit) {
     val ink = if (active) MaterialTheme.colorScheme.background else color
     FilterChip(selected = active, onClick = click, label = { Text(title) },

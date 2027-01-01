@@ -17,7 +17,7 @@ import com.example.BuildConfig
 import com.example.data.network.GitHubUpdateClient
 import java.io.IOException
 
-private val releaseHeader = Regex("""(?i)^Stationnement Blainville v?[\d.]+\s*\(versionCode:\s*\d+\)$""")
+private val releaseHeader = Regex("""(?i)^(?:Stationnement Blainville|Repères Blainville) v?[\d.]+\s*\(versionCode:\s*\d+\)$""")
 private val heading = Regex("""^#{1,6}\s+""")
 private val inlineStyle = Regex("""\*\*([^*]+)\*\*|`([^`]+)`|\[([^]]+)]\((https://[^\s)]+)\)""")
 
@@ -28,6 +28,7 @@ internal fun releaseNoteLines(raw: String): List<String> = raw.lineSequence()
         line.isBlank() || releaseHeader.matches(line) ||
             line.startsWith("Certificat de signature SHA-256") ||
             line.startsWith("Pour installer la mise à jour, ouvrez Paramètres → À propos") ||
+            line.startsWith("Pour installer la mise à jour, ouvrez Réglages → À propos") ||
             line.startsWith("Vous avez la 2.1.1 ? Ouvrez le fichier") ||
             line.startsWith("Vous avez la 2.1 ou une version antérieure ?")
     }

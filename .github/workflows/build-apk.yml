@@ -34,6 +34,25 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease -PciUnsignedRelease=true --stacktrace
 
+      - name: Vérifier les tests et l’identité de l’application
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")]
+          totals = {key: sum(int(s.get(key, 0)) for s in suites) for key in ("tests", "skipped", "failures", "errors")}
+          print("Bilan des tests", totals)
+          if totals["tests"] <= totals["skipped"] or totals["failures"] or totals["errors"]:
+              raise SystemExit("Aucun test exécuté ou échec de tests.")
+          PYTHON
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          "$aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Repères Blainville'" "$RUNNER_TEMP/badging"
+          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
+
       - name: Transférer l'APK non signé au travail de signature
         uses: actions/upload-artifact@v4
         with:

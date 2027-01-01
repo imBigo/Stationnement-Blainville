@@ -1,12 +1,19 @@
-# Stationnement Blainville
+# Repères Blainville
 
-Application Android gratuite, sans compte et sans publicité. Consultez les règles de stationnement hivernal de nuit à Blainville, du **15 novembre au 21 mars** de **minuit à 7 h**, et retrouvez les patinoires et les terrains de baseball dans l’onglet **Loisirs**.
+Repères Blainville vous indique où stationner la nuit et vous aide à trouver un parc, une activité ou un service à Blainville. Cette application Android gratuite fonctionne sans compte et sans publicité.
+
+**Vous avez déjà Stationnement Blainville ?** La version 3.0.0 change de nom et adopte une boussole comme icône. Installez la [mise à jour](https://github.com/imBigo/Stationnement-Blainville/releases/latest) sans désinstaller l’application pour conserver vos réglages, votre historique et vos favoris. Le fichier garde le nom `Stationnement-Blainville.apk` pour les mises à jour intégrées.
 
 > **Avis important :** Cette application est un projet indépendant et **non officiel**, sans affiliation avec la Ville de Blainville. Les renseignements publiés sur le [site officiel de la Ville de Blainville](https://blainville.ca/services/environnement-et-voirie/stationnement-nuit) ainsi que la signalisation sur rue ont toujours préséance.
 
 ---
 
-## Fonctionnalités principales
+## Stationnement
+
+L’application s’ouvre sur la nuit concernée. À Blainville, les règles hivernales de stationnement de nuit s’appliquent du **15 novembre au 21 mars**, de **minuit à 7 h**. Quand le stationnement est permis, les alertes Android et iPhone affichent le côté **PAIR** ou **IMPAIR** dans le titre. La ligne suivante indique si certaines rues sont exclues.
+
+Touchez **Historique** pour ouvrir le calendrier ou la liste. L’aperçu des sept dernières nuits apparaît dès qu’une nuit est confirmée. Un tiret indique une nuit sans donnée confirmée.
+
 
 - **Statut instantané** extrait directement du *Calendrier récapitulatif* officiel de la Ville de Blainville (autorisé côté pair/impair, autorisé partiellement avec lien vers les rues exclues, interdit, en attente de publication ou hors saison).
 - **Notifications Android quotidiennes** dès **17 h 05** (heure de Blainville / `America/Toronto`), avec reprises automatiques jusqu'à 19 h, rappel local si le statut reste non confirmé, et préférences d'alertes configurables.
@@ -19,18 +26,30 @@ Application Android gratuite, sans compte et sans publicité. Consultez les règ
 
 ---
 
-## Loisirs
+## Explorer
+
+Passez de **Lieux** à **Patinoires** ou **Baseball** sans perdre la vue choisie, liste ou carte. Chaque section conserve sa recherche et ses filtres.
+
+### Lieux
+
+- Parcourez les catégories ou cherchez une activité, même sans accents. Sélectionnez plusieurs critères pour trouver, par exemple, un parc avec des jeux d’eau et un stationnement. Le bouton de confirmation indique le nombre de résultats.
+- Touchez une étiquette sous **Sur place** dans une fiche pour ajouter ou retirer ce filtre. L’étoile place le lieu dans **Mes favoris**.
+- L’extrait hors ligne de la [carte interactive de la Ville](https://blainville.ca/carte-interactive) du 31 décembre 2026 regroupe 119 points en 103 fiches. La liste reste disponible sans connexion. Les coordonnées et horaires publiés sont chargés à la demande. La présence d’un équipement ne garantit pas son ouverture.
+
+### Patinoires et baseball
 
 - Passez de la liste à la carte pour consulter l’état des [patinoires](https://blainville.ca/activites/installations-recreatives/etat-des-patinoires) et des [terrains de baseball](https://blainville.ca/activites/installations-recreatives/etat-des-terrains-de-baseball). Touchez un parc pour comparer ses surfaces. La fiche met en évidence le jour en cours et les horaires spéciaux publiés par la Ville.
 - L’étoile ajoute un parc à vos favoris. Vous pouvez combiner **Ouvert** et **Favoris**, puis chercher un parc, une rue ou une activité. La **Légende** explique les symboles et les groupes. Les marqueurs sont grisés si aucun parc ne correspond aux filtres.
 - **Fermé** reprend une fermeture municipale. **Hors horaire** indique qu’une installation annoncée ouverte se trouve en dehors des heures publiées. **À vérifier** indique un état incertain. Confirmez les conditions dans la fiche officielle avant de vous déplacer.
-- La date **Ville** vient du bulletin municipal. **Consulté** indique la dernière récupération sur ce téléphone. Tirez la liste vers le bas pour l’actualiser. Si le réseau est indisponible, la dernière copie valide peut rester en mémoire. Les loisirs ne déclenchent aucune alerte.
+- La date **Ville** vient du bulletin municipal. **Consulté** indique la dernière récupération sur ce téléphone. Tirez la liste vers le bas pour l’actualiser. Si le réseau est indisponible, la dernière copie valide peut rester en mémoire. Explorer ne déclenche aucune alerte.
 
 ### Carte et confidentialité
 
+Touchez deux fois pour agrandir la carte ou une fois avec deux doigts pour réduire le zoom. Pour zoomer à une main, gardez le doigt posé au deuxième toucher et glissez vers le bas pour agrandir ou vers le haut pour réduire. Les repères proches se regroupent quand vous dézoomez.
+
 **Ma position** est facultative. L’application demande une position approximative ou précise uniquement après un appui sur ce bouton. Le point disparaît après deux minutes ou en quittant la carte. L’application ne conserve aucun historique de position et ne suit pas vos déplacements en arrière-plan.
 
-La carte charge les images de la zone visible auprès de [© contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright). Ces requêtes indiquent la zone consultée au fournisseur. Les favoris sont propres à l’application installée. Si vous avez utilisé la version d’essai indépendante **Blainville Loisirs**, vos favoris d’essai ne sont pas transférés.
+La carte charge les images de la zone visible auprès de [© contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright). Ces requêtes indiquent la zone consultée au fournisseur. Les favoris sont propres à l’application installée. Les essais **Blainville Loisirs** et **Lieux 2.5.4** sont des applications distinctes. Leurs données ne sont pas transférées.
 
 Les repères proviennent des [points d’intérêt de la Ville](https://blainville.ca/api/v1/pois). Le contour de Blainville est indicatif. Adapté de Statistique Canada, [Fichier des limites des subdivisions de recensement](https://geo.statcan.gc.ca/geo_wa/rest/services/2025/lcsd000a25s_e/MapServer/0), 2025. Cela ne constitue pas une approbation de ce produit par Statistique Canada.
 
@@ -52,7 +71,7 @@ Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clé
 - L'application vérifie automatiquement la présence d'une nouvelle version sur GitHub (désactivable dans **Réglages → À propos**).
 - Depuis la version **2.1.1**, ouvrez une dernière fois l’APK de la version 2.2 ou d’une version ultérieure. Choisissez **Mettre à jour** sans désinstaller l’application.
 - Dès la **2.2**, touchez la notification ou ouvrez **Réglages → À propos → Vérifier les mises à jour**. Choisissez **Mettre à jour** pour lancer le téléchargement. Les vérifications automatiques ne téléchargent jamais l’APK.
-- Sur Android 8 ou plus récent, si Android le demande, autorisez l’installation depuis **Stationnement Blainville** et revenez dans l’application. Confirmez la mise à jour dans la fenêtre Android.
+- Sur Android 8 ou plus récent, si Android le demande, autorisez l’installation depuis **Repères Blainville** (ou **Stationnement Blainville** avant la mise à jour) et revenez dans l’application. Confirmez la mise à jour dans la fenêtre Android.
 - Le téléchargement est écrit directement dans la session d’installation Android. Il faut de l’espace temporaire, mais aucune copie supplémentaire n’est créée dans **Téléchargements**. La taille et l’empreinte SHA-256 de l’APK sont comparées aux données de GitHub avant de demander l’installation.
 - Si l’installation intégrée est indisponible, ouvrez **Voir les nouveautés → Voir sur GitHub** pour effectuer une installation manuelle.
 - Vos préférences, votre historique et votre configuration locale sont conservés lors d'une mise à jour tant que l'APK provient de la même signature officielle.
@@ -63,8 +82,8 @@ Les anciennes versions GitHub jusqu’à la 2.1 ont été signées avec des clé
 
 1. **Notifications Android :** Acceptez la permission de notifications Android pour recevoir l'alerte quotidienne dès 17 h 05.
 2. **Batterie (Pixel / Android) :** Dans **Réglages → Paramètres Android → Batterie**, choisissez **Non restreinte** pour limiter les retards de vérification en arrière-plan.
-3. **Widget d'écran d'accueil :** Maintenez votre doigt sur l'écran d'accueil → **Widgets → Stationnement Blainville** (**2×2** ou **4×2**).
-4. **Notifications iPhone avec Bark (facultatif) :** Ouvrez **Réglages → Notifications à distance → Configurer un iPhone**, installez l'application gratuite **Bark** sur l'iPhone, puis collez la clé ou l'URL `https://api.day.app/...` dans l'application.
+3. **Widget d'écran d'accueil :** Maintenez votre doigt sur l'écran d'accueil → **Widgets → Repères Blainville → Stationnement de nuit** (**2×2** ou **4×2**).
+4. **Notifications iPhone avec Bark (facultatif) :** Ouvrez **Réglages → Notifications iPhone → Configurer un iPhone**, installez l'application gratuite **Bark** sur l'iPhone, puis collez la clé ou l'URL `https://api.day.app/...` dans l'application.
 
 ---
 
@@ -118,7 +137,9 @@ La publication exige des tests réussis et une signature valide. La première mi
 
 ---
 
-## Source des données officielles
+## Sources des données
+
+- Lieux et services municipaux sur la [carte interactive](https://blainville.ca/carte-interactive)
 
 - Statut quotidien : `https://blainville.ca/services/environnement-et-voirie/stationnement-nuit`
 - Règlementation et rues exclues : `https://blainville.ca/services/environnement-et-voirie/stationnement`

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import com.example.R
 import com.example.data.bark.BarkRecipientRepository
 import com.example.domain.ParkingStatus
 
@@ -127,7 +128,7 @@ fun shareApplication(
     val shareText = "$message\n$latestReleaseUrl"
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Stationnement Blainville")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
     val chooser = Intent.createChooser(sendIntent, "Partager l'application").apply {
@@ -145,7 +146,7 @@ fun shareBarkAppLink(context: Context) {
         "Installe l'application gratuite Bark sur ton iPhone pour recevoir les alertes de stationnement hivernal de Blainville :\n${BarkRecipientRepository.BARK_APP_STORE_URL}\n\nOuvre ensuite Bark, autorise les notifications et partage-moi ta clé ou ton URL Bark."
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Installer Bark sur iPhone — Stationnement Blainville")
+        putExtra(Intent.EXTRA_SUBJECT, "Installer Bark sur iPhone — ${context.getString(R.string.app_name)}")
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
     val chooser = Intent.createChooser(sendIntent, "Envoyer le lien à l'iPhone").apply {

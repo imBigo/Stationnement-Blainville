@@ -119,9 +119,10 @@ fun TestNotificationChooserDialog(
 ) {
     val isDark = LocalIsDarkTheme.current
     val options = listOf(
-        ParkingStatus.AUTHORIZED_EVEN to "Autorisé · Adresses paires",
-        ParkingStatus.AUTHORIZED_ODD to "Autorisé · Adresses impaires",
-        ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "Partiel · Adresses paires",
+        ParkingStatus.AUTHORIZED_EVEN to "Côté PAIR · Autorisé",
+        ParkingStatus.AUTHORIZED_ODD to "Côté IMPAIR · Autorisé",
+        ParkingStatus.PARTIALLY_AUTHORIZED_EVEN to "Côté PAIR · Restrictions",
+        ParkingStatus.PARTIALLY_AUTHORIZED_ODD to "Côté IMPAIR · Restrictions",
         ParkingStatus.PROHIBITED to "Stationnement interdit",
         ParkingStatus.UNAVAILABLE to "Statut indisponible (19\u00A0h)",
     )

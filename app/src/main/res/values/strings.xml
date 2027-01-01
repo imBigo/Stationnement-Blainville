@@ -1,12 +1,12 @@
 <resources>
-    <string name="app_name">Stationnement Blainville</string>
-    <string name="widget_name">Stationnement Blainville</string>
+    <string name="app_name">Repères Blainville</string>
+    <string name="widget_name">Stationnement de nuit</string>
     <string name="widget_description">Affiche le statut du stationnement hivernal de nuit à Blainville et le côté autorisé de la rue.</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Accueil</string>
+    <string name="nav_home">Stationnement</string>
     <string name="nav_history">Historique</string>
-    <string name="nav_settings">Paramètres</string>
+    <string name="nav_settings">Réglages</string>
 
     <!-- Notification Channels -->
     <string name="channel_status_name">Statut du stationnement</string>
@@ -50,7 +50,7 @@
     <string name="action_close">Fermer</string>
 
     <!-- Share -->
-    <string name="share_app_message">Avec Stationnement Blainville, reçois les alertes de stationnement hivernal et consulte la carte des patinoires et des terrains de baseball. Application Android indépendante et gratuite.</string>
+    <string name="share_app_message">Avec Repères Blainville, reçois les alertes de stationnement de nuit, explore les lieux de la ville et vérifie l’état des patinoires et des terrains de baseball. Application Android gratuite et indépendante.</string>
 
     <!-- Disclaimer -->
     <string name="disclaimer_title">Application indépendante et non officielle</string>

@@ -462,7 +462,7 @@ class BarkDeliveryManager(
         val request = BarkPushRequest(
             deviceKey = deviceKey,
             title = content.title,
-            body = "${content.bigTextBody}\n(Ceci est un test envoyé depuis Stationnement Blainville.)",
+            body = "${content.bigTextBody}\n(Ceci est un test envoyé depuis Repères Blainville.)",
             group = BarkPushRequest.DEFAULT_GROUP,
             sound = BarkPushRequest.DEFAULT_SOUND,
             url = content.actionUrl,

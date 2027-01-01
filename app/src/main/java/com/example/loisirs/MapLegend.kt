@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,8 +24,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.openExternalUrl
 
 @Composable
-internal fun MapLegend(dismiss: () -> Unit) {
-    MapPanel("Légende de la carte", dismiss) {
+internal fun MapLegend(tick: () -> Unit, dismiss: () -> Unit) {
+    SlidingSheet("Légende de la carte", "recreation_legend", tick, dismiss) {
         SectionTitle("État des parcs")
         LegendRow("Ouvert", "Au moins une surface est ouverte.") {
             MarkerBadge(ClusterStatus(Condition.OPEN, 1, 1))
@@ -52,27 +53,35 @@ internal fun MapLegend(dismiss: () -> Unit) {
         LegendRow("Hors filtre", "Sans résultat, les repères restent visibles en gris.") {
             MarkerBadge(ClusterStatus(Condition.CLOSED, 0, 1), muted = true)
         }
-        LegendRow("Ma position", "Le cercle indique la précision. Le point disparaît après deux minutes ou quand tu quittes la carte.") {
-            Canvas(Modifier.size(34.dp)) {
-                drawCircle(PositionBlue.copy(alpha = 0.17f))
-                drawCircle(PositionBlue.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-                drawCircle(Color.White, 8.dp.toPx())
-                drawCircle(PositionBlue, 5.5.dp.toPx())
-            }
+        MapReferenceRows()
+    }
+}
+
+@Composable
+internal fun MapReferenceRows() {
+    LegendRow("Zoom", "Touche deux fois pour agrandir ou une fois avec deux doigts pour réduire. Au deuxième toucher, garde le doigt sur la carte et glisse pour ajuster le zoom.") {
+        Icon(Icons.Rounded.ZoomIn, null, tint = MaterialTheme.colorScheme.primary)
+    }
+    LegendRow("Ma position", "Le cercle indique la précision. Le point disparaît après deux minutes ou quand tu quittes la carte.") {
+        Canvas(Modifier.size(34.dp)) {
+            drawCircle(PositionBlue.copy(alpha = 0.17f))
+            drawCircle(PositionBlue.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
+            drawCircle(Color.White, 8.dp.toPx())
+            drawCircle(PositionBlue, 5.5.dp.toPx())
         }
-        LegendRow("Limite approximative de Blainville") {
-            Canvas(Modifier.size(34.dp)) {
-                val start = Offset(0f, center.y)
-                val end = Offset(size.width, center.y)
-                drawLine(Color.White, start, end, strokeWidth = 4.dp.toPx())
-                drawLine(BoundaryBlue, start, end, strokeWidth = 2.dp.toPx())
-            }
+    }
+    LegendRow("Limite approximative de Blainville") {
+        Canvas(Modifier.size(34.dp)) {
+            val start = Offset(0f, center.y)
+            val end = Offset(size.width, center.y)
+            drawLine(Color.White, start, end, strokeWidth = 4.dp.toPx())
+            drawLine(BoundaryBlue, start, end, strokeWidth = 2.dp.toPx())
         }
     }
 }
 
 @Composable
-private fun LegendRow(label: String, hint: String? = null, symbol: @Composable () -> Unit) {
+internal fun LegendRow(label: String, hint: String? = null, symbol: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 5.dp)
         .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -122,7 +131,7 @@ private fun SectionTitle(label: String, divider: Boolean = false) {
 }
 
 @Composable
-private fun MapPanel(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+internal fun MapPanel(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val colors = MaterialTheme.colorScheme
         Surface(Modifier.padding(horizontal = 16.dp, vertical = 24.dp).widthIn(max = 480.dp).fillMaxWidth(),

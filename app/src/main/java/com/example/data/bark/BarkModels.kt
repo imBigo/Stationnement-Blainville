@@ -42,7 +42,7 @@ data class BarkPushRequest(
         "BarkPushRequest(deviceKey=[REDACTED], title='$title', group='$group', url='$url')"
 
     companion object {
-        const val DEFAULT_GROUP = "Stationnement Blainville"
+        const val DEFAULT_GROUP = "Repères Blainville"
         const val DEFAULT_SOUND = "minuet"
     }
 }

@@ -1,0 +1,1816 @@
+{
+ "status": "success",
+ "data": {
+  "pois": [
+   {
+    "id": 11,
+    "nom": "Parc d'Alençon",
+    "slug": "alencon",
+    "position": {
+     "lat": 45.68443035,
+     "lng": -73.90507248
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     18
+    ]
+   },
+   {
+    "id": 13,
+    "nom": "Parc d'Amos",
+    "slug": "amos",
+    "position": {
+     "lat": 45.65856513,
+     "lng": -73.82919288
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     103
+    ]
+   },
+   {
+    "id": 14,
+    "nom": "Parc André-Joly",
+    "slug": "andre-joly",
+    "position": {
+     "lat": 45.6541306,
+     "lng": -73.80948497
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 15,
+    "nom": "Parc de l'Aquarelle",
+    "slug": "aquarelle",
+    "position": {
+     "lat": 45.69860375,
+     "lng": -73.90177209
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12
+    ]
+   },
+   {
+    "id": 17,
+    "nom": "Parc des As",
+    "slug": "as",
+    "position": {
+     "lat": 45.70820806,
+     "lng": -73.89530269
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 18,
+    "nom": "Parc Blainville",
+    "slug": "blainville",
+    "position": {
+     "lat": 45.6574217,
+     "lng": -73.84958039
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     6,
+     12,
+     14,
+     15,
+     18,
+     25,
+     26,
+     83
+    ]
+   },
+   {
+    "id": 22,
+    "nom": "Parc des Bolivars",
+    "slug": "bolivars",
+    "position": {
+     "lat": 45.70015896,
+     "lng": -73.89810209
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     18,
+     24,
+     25
+    ]
+   },
+   {
+    "id": 25,
+    "nom": "Parc des Capucines",
+    "slug": "capucines",
+    "position": {
+     "lat": 45.66318505,
+     "lng": -73.87176155
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 26,
+    "nom": "Parc Chante-Bois",
+    "slug": "chante-bois",
+    "position": {
+     "lat": 45.68240493,
+     "lng": -73.8867656
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     13,
+     16,
+     18,
+     21,
+     25,
+     58
+    ]
+   },
+   {
+    "id": 27,
+    "nom": "Parc des Chanterelles",
+    "slug": "chanterelles",
+    "position": {
+     "lat": 45.65393162,
+     "lng": -73.83942025
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 28,
+    "nom": "Parc Claude-Henri-Grignon",
+    "slug": "claude-henri-grignon",
+    "position": {
+     "lat": 45.67669511,
+     "lng": -73.89282505
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     19,
+     58
+    ]
+   },
+   {
+    "id": 29,
+    "nom": "Parc Coulombe-St-Marcoux",
+    "slug": "coulombe-saint-marcoux",
+    "position": {
+     "lat": 45.67406421,
+     "lng": -73.87450843
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 30,
+    "nom": "Parc de Biencourt",
+    "slug": "biencourt",
+    "position": {
+     "lat": 45.66191451,
+     "lng": -73.86510944
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 31,
+    "nom": "Parc Dubreuil",
+    "slug": "dubreuil",
+    "position": {
+     "lat": 45.64879821,
+     "lng": -73.81249237
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     14,
+     16,
+     18,
+     25,
+     83,
+     85
+    ]
+   },
+   {
+    "id": 33,
+    "nom": "Parc Félix-Leclerc",
+    "slug": "felix-leclerc",
+    "position": {
+     "lat": 45.67232428,
+     "lng": -73.8911443
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     13,
+     16,
+     21,
+     25
+    ]
+   },
+   {
+    "id": 34,
+    "nom": "Parc de Fontainebleau",
+    "slug": "fontainebleau",
+    "position": {
+     "lat": 45.65806156,
+     "lng": -73.81442342
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     18,
+     20,
+     24,
+     26,
+     27
+    ]
+   },
+   {
+    "id": 35,
+    "nom": "Parc Frontenac",
+    "slug": "frontenac",
+    "position": {
+     "lat": 45.65381338,
+     "lng": -73.8526604
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 36,
+    "nom": "Parc Henri-Dunant",
+    "slug": "henri-dunant",
+    "position": {
+     "lat": 45.66680025,
+     "lng": -73.88397826
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     18,
+     86
+    ]
+   },
+   {
+    "id": 37,
+    "nom": "Parc des Hirondelles",
+    "slug": "hirondelles",
+    "position": {
+     "lat": 45.67785455,
+     "lng": -73.89983789
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     6,
+     12,
+     13,
+     18,
+     19,
+     20,
+     26
+    ]
+   },
+   {
+    "id": 38,
+    "nom": "Parc Jacques-Viger",
+    "slug": "jacques-viger",
+    "position": {
+     "lat": 45.67110733,
+     "lng": -73.88799617
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     14,
+     18,
+     19
+    ]
+   },
+   {
+    "id": 39,
+    "nom": "Parc Joseph-Masson",
+    "slug": "joseph-masson",
+    "position": {
+     "lat": 45.66883947,
+     "lng": -73.86436992
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 40,
+    "nom": "Parc des Liserons",
+    "slug": "liserons",
+    "position": {
+     "lat": 45.66065278,
+     "lng": -73.87620091
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 41,
+    "nom": "Parc Marc-Aurèle-Fortin",
+    "slug": "marc-aurele-fortin",
+    "position": {
+     "lat": 45.69176574,
+     "lng": -73.89592571
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     13,
+     18,
+     20,
+     21,
+     26,
+     27,
+     83
+    ]
+   },
+   {
+    "id": 42,
+    "nom": "Parc Marie-Victorin",
+    "slug": "marie-victorin",
+    "position": {
+     "lat": 45.66514969,
+     "lng": -73.86228738
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12
+    ]
+   },
+   {
+    "id": 43,
+    "nom": "Parc Maurice-Tessier",
+    "slug": "maurice-tessier",
+    "position": {
+     "lat": 45.67830796,
+     "lng": -73.87256802
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     6,
+     13,
+     20,
+     21,
+     25
+    ]
+   },
+   {
+    "id": 44,
+    "nom": "Parc Jean-Louis-Bourgeois",
+    "slug": "jean-louis-bourgeois",
+    "position": {
+     "lat": 45.67907706,
+     "lng": -73.87789894
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     13,
+     19,
+     25,
+     58
+    ]
+   },
+   {
+    "id": 45,
+    "nom": "Parc de Montauban",
+    "slug": "montauban",
+    "position": {
+     "lat": 45.66850503,
+     "lng": -73.80902927
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     13,
+     25
+    ]
+   },
+   {
+    "id": 47,
+    "nom": "Parc de Montmartre",
+    "slug": "montmartre",
+    "position": {
+     "lat": 45.6544244,
+     "lng": -73.85535065
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 48,
+    "nom": "Parc Notre-Dame-de-l'Assomption",
+    "slug": "notre-dame-de-lassomption",
+    "position": {
+     "lat": 45.67421354,
+     "lng": -73.8850494
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12
+    ]
+   },
+   {
+    "id": 49,
+    "nom": "Parc Pedro-Da Silva",
+    "slug": "pedro-da-silva",
+    "position": {
+     "lat": 45.68420686,
+     "lng": -73.82811308
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     16,
+     18,
+     20
+    ]
+   },
+   {
+    "id": 51,
+    "nom": "Parc du Plateau Saint-Louis",
+    "slug": "plateau-saint-louis",
+    "position": {
+     "lat": 45.65239069,
+     "lng": -73.8493425
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     16
+    ]
+   },
+   {
+    "id": 52,
+    "nom": "Parc des Ramilles",
+    "slug": "ramilles",
+    "position": {
+     "lat": 45.66790949,
+     "lng": -73.89594692
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12,
+     25
+    ]
+   },
+   {
+    "id": 53,
+    "nom": "Parc de la Renaissance",
+    "slug": "renaissance",
+    "position": {
+     "lat": 45.65122751,
+     "lng": -73.81422403
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12
+    ]
+   },
+   {
+    "id": 57,
+    "nom": "Parc de la Seigneurie",
+    "slug": "seigneurie",
+    "position": {
+     "lat": 45.67980414,
+     "lng": -73.87157575
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     12
+    ]
+   },
+   {
+    "id": 58,
+    "nom": "Parc des Semailles",
+    "slug": "semailles",
+    "position": {
+     "lat": 45.68876783,
+     "lng": -73.87695101
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 59,
+    "nom": "Parc de la Sentinelle",
+    "slug": "sentinelle",
+    "position": {
+     "lat": 45.68854018,
+     "lng": -73.88700896
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     13
+    ]
+   },
+   {
+    "id": 60,
+    "nom": "Parc des Violettes",
+    "slug": "violettes",
+    "position": {
+     "lat": 45.66553828,
+     "lng": -73.87566007
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 61,
+    "nom": "Parc du Voltigeur",
+    "slug": "voltigeur",
+    "position": {
+     "lat": 45.69538368,
+     "lng": -73.89529743
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 62,
+    "nom": "Parc Yannick-Scherrer",
+    "slug": "yannick-scherrer",
+    "position": {
+     "lat": 45.66376838,
+     "lng": -73.85596777
+    },
+    "categoriesID": [
+     0,
+     1,
+     5
+    ]
+   },
+   {
+    "id": 6349,
+    "nom": "Parc de Chambéry",
+    "slug": "chambery",
+    "position": {
+     "lat": 45.677716659152,
+     "lng": -73.800577560588
+    },
+    "categoriesID": [
+     0,
+     1,
+     5,
+     13,
+     103
+    ]
+   },
+   {
+    "id": 87,
+    "nom": "Aréna de Blainville",
+    "slug": "arena-de-blainville-deux-glaces",
+    "position": {
+     "lat": 45.68172,
+     "lng": -73.87697
+    },
+    "categoriesID": [
+     0,
+     2,
+     9,
+     34
+    ]
+   },
+   {
+    "id": 92,
+    "nom": "Centre d’excellence Sports Rousseau",
+    "slug": "centre-dexcellence-sports-rousseau",
+    "position": {
+     "lat": 45.63152,
+     "lng": -73.85848
+    },
+    "categoriesID": [
+     0,
+     2,
+     9
+    ]
+   },
+   {
+    "id": 88,
+    "nom": "Bibliothèque Paul-Mercier",
+    "slug": "bibliotheque-paul-mercier",
+    "position": {
+     "lat": 45.68078,
+     "lng": -73.87445
+    },
+    "categoriesID": [
+     0,
+     2,
+     10,
+     11,
+     30,
+     34,
+     77,
+     102
+    ]
+   },
+   {
+    "id": 119,
+    "nom": "Ma biblio en libre-service",
+    "slug": "ma-biblio-en-libre-service",
+    "position": {
+     "lat": 45.65182,
+     "lng": -73.80435
+    },
+    "categoriesID": [
+     0,
+     2,
+     10
+    ]
+   },
+   {
+    "id": 10,
+    "nom": "Hôtel de ville",
+    "slug": "hotel-de-ville",
+    "position": {
+     "lat": 45.679589,
+     "lng": -73.8740085
+    },
+    "categoriesID": [
+     0,
+     2,
+     11,
+     34,
+     37
+    ]
+   },
+   {
+    "id": 1200,
+    "nom": "Maison des associations",
+    "slug": "maison-des-associations",
+    "position": {
+     "lat": 45.6812564,
+     "lng": -73.8740065
+    },
+    "categoriesID": [
+     0,
+     2,
+     11,
+     34,
+     40
+    ]
+   },
+   {
+    "id": 1216,
+    "nom": "Centre récréoaquatique",
+    "slug": "centre-recreoaquatique",
+    "position": {
+     "lat": 45.6668312,
+     "lng": -73.8848862
+    },
+    "categoriesID": [
+     0,
+     2,
+     11,
+     34,
+     41,
+     43
+    ]
+   },
+   {
+    "id": 12,
+    "nom": "Parc Ambroise-Filion",
+    "slug": "ambroise-filion",
+    "position": {
+     "lat": 45.6558326,
+     "lng": -73.80299567
+    },
+    "categoriesID": [
+     0,
+     1,
+     13,
+     25
+    ]
+   },
+   {
+    "id": 32,
+    "nom": "Parc équestre",
+    "slug": "parc-equestre",
+    "position": {
+     "lat": 45.68367289,
+     "lng": -73.87206513
+    },
+    "categoriesID": [
+     0,
+     1,
+     13,
+     18,
+     19,
+     25,
+     26,
+     58
+    ]
+   },
+   {
+    "id": 7439,
+    "nom": "Espace hivernal",
+    "slug": "espace-hivernal-1",
+    "position": {
+     "lat": 45.683346,
+     "lng": -73.874929
+    },
+    "categoriesID": [
+     0,
+     1,
+     13,
+     18,
+     81
+    ]
+   },
+   {
+    "id": 23,
+    "nom": "Parc canin des Bolivars",
+    "slug": "parc-canin-des-bolivars",
+    "position": {
+     "lat": 45.69874999,
+     "lng": -73.89563602
+    },
+    "categoriesID": [
+     0,
+     1,
+     17
+    ]
+   },
+   {
+    "id": 24,
+    "nom": "Parc canin de la Côte-Saint-Louis",
+    "slug": "parc-canin-de-la-cote-saint-louis",
+    "position": {
+     "lat": 45.66294717,
+     "lng": -73.84449832
+    },
+    "categoriesID": [
+     0,
+     1,
+     17
+    ]
+   },
+   {
+    "id": 243,
+    "nom": "Stade d’athlétisme Richard-Garneau",
+    "slug": "stade-dathletisme-richard-garneau",
+    "position": {
+     "lat": 45.64921,
+     "lng": -73.82519
+    },
+    "categoriesID": [
+     0,
+     1,
+     21
+    ]
+   },
+   {
+    "id": 16,
+    "nom": "Parc Arthur-Bigras",
+    "slug": "arthur-bigras",
+    "position": {
+     "lat": 45.678928919141,
+     "lng": -73.824803340444
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 19,
+    "nom": "Boisé des lacs Fauvel",
+    "slug": "boise-des-lacs-fauvel",
+    "position": {
+     "lat": 45.676131342384,
+     "lng": -73.847024288007
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 20,
+    "nom": "Boisé du Parc équestre",
+    "slug": "boise-du-parc-equestre",
+    "position": {
+     "lat": 45.685688689883,
+     "lng": -73.877959389356
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 21,
+    "nom": "Boisé du Plan Bouchard",
+    "slug": "boise-du-plan-bouchard",
+    "position": {
+     "lat": 45.683123674644,
+     "lng": -73.869058399183
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 54,
+    "nom": "Parc linéaire Ronald-Leduc",
+    "slug": "ronald-leduc",
+    "position": {
+     "lat": 45.682916369243,
+     "lng": -73.801362575089
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 55,
+    "nom": "Parc du Ruisseau",
+    "slug": "ruisseau",
+    "position": {
+     "lat": 45.646264826249,
+     "lng": -73.817042247297
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 1325,
+    "nom": "Sentier John-Tapp",
+    "slug": "sentier-john-tapp",
+    "position": {
+     "lat": 45.685383219676,
+     "lng": -73.892682856574
+    },
+    "categoriesID": [
+     0,
+     1,
+     23
+    ]
+   },
+   {
+    "id": 1329,
+    "nom": "Sentiers des ravins de Fontainebleau",
+    "slug": "les-sentiers-des-ravins-de-fontainebleau",
+    "position": {
+     "lat": 45.662519956441,
+     "lng": -73.807683583928
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 8398,
+    "nom": "Boisé de Chambéry",
+    "slug": "boise-de-chambery",
+    "position": {
+     "lat": 45.676162222512,
+     "lng": -73.806235833148
+    },
+    "categoriesID": [
+     0,
+     1,
+     23,
+     57
+    ]
+   },
+   {
+    "id": 89,
+    "nom": "Caserne 7",
+    "slug": "caserne-7",
+    "position": {
+     "lat": 45.652,
+     "lng": -73.8044
+    },
+    "categoriesID": [
+     0,
+     2,
+     28,
+     34
+    ]
+   },
+   {
+    "id": 90,
+    "nom": "Caserne 8",
+    "slug": "caserne-8",
+    "position": {
+     "lat": 45.67334,
+     "lng": -73.86327
+    },
+    "categoriesID": [
+     0,
+     2,
+     28,
+     34
+    ]
+   },
+   {
+    "id": 94,
+    "nom": "Centre de formation incendie de Blainville",
+    "slug": "centre-de-formation-incendie-de-blainville",
+    "position": {
+     "lat": 45.67888,
+     "lng": -73.84969
+    },
+    "categoriesID": [
+     0,
+     2,
+     28,
+     34
+    ]
+   },
+   {
+    "id": 91,
+    "nom": "Centre communautaire",
+    "slug": "centre-communautaire-chalet-parc",
+    "position": {
+     "lat": 45.67992,
+     "lng": -73.87374
+    },
+    "categoriesID": [
+     0,
+     2,
+     29,
+     34
+    ]
+   },
+   {
+    "id": 121,
+    "nom": "Micromusée du Plan Bouchard",
+    "slug": "micromusee-du-plan-bouchard",
+    "position": {
+     "lat": 45.68321,
+     "lng": -73.86915
+    },
+    "categoriesID": [
+     0,
+     2,
+     30,
+     77
+    ]
+   },
+   {
+    "id": 1231,
+    "nom": "Centre d'exposition",
+    "slug": "centre-dexposition",
+    "position": {
+     "lat": 45.679589,
+     "lng": -73.8740085
+    },
+    "categoriesID": [
+     0,
+     2,
+     30
+    ]
+   },
+   {
+    "id": 96,
+    "nom": "Ateliers municipaux",
+    "slug": "ateliers-municipaux",
+    "position": {
+     "lat": 45.675,
+     "lng": -73.8486
+    },
+    "categoriesID": [
+     0,
+     2,
+     31,
+     34
+    ]
+   },
+   {
+    "id": 97,
+    "nom": "Comptoir multiservices",
+    "slug": "comptoir-multiservice",
+    "position": {
+     "lat": 45.67958,
+     "lng": -73.87401
+    },
+    "categoriesID": [
+     0,
+     2,
+     32
+    ]
+   },
+   {
+    "id": 98,
+    "nom": "Cour municipale",
+    "slug": "cour-municipale",
+    "position": {
+     "lat": 45.67977,
+     "lng": -73.8739
+    },
+    "categoriesID": [
+     0,
+     2,
+     33
+    ]
+   },
+   {
+    "id": 116,
+    "nom": "Jockey Club",
+    "slug": "jockey-club",
+    "position": {
+     "lat": 45.68416,
+     "lng": -73.87485
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     44
+    ]
+   },
+   {
+    "id": 122,
+    "nom": "Poste de police",
+    "slug": "poste-de-police",
+    "position": {
+     "lat": 45.66098,
+     "lng": -73.85966
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     42
+    ]
+   },
+   {
+    "id": 123,
+    "nom": "Centre Guy-Frigon",
+    "slug": "centre-guy-frigon",
+    "position": {
+     "lat": 45.68371,
+     "lng": -73.87197
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     44
+    ]
+   },
+   {
+    "id": 244,
+    "nom": "Parc Blainville",
+    "slug": "parc-blainville",
+    "position": {
+     "lat": 45.6574217,
+     "lng": -73.84958039
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43,
+     69
+    ]
+   },
+   {
+    "id": 245,
+    "nom": "Parc des Bolivars",
+    "slug": "parc-des-bolivars",
+    "position": {
+     "lat": 45.70015896,
+     "lng": -73.89810209
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 248,
+    "nom": "Parc Dubreuil",
+    "slug": "parc-dubreuil",
+    "position": {
+     "lat": 45.64879821,
+     "lng": -73.81249237
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 250,
+    "nom": "Parc de Fontainebleau",
+    "slug": "parc-de-fontainebleau",
+    "position": {
+     "lat": 45.65806156,
+     "lng": -73.81442342
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 253,
+    "nom": "Parc Marc-Aurèle-Fortin",
+    "slug": "parc-marc-aurele-fortin",
+    "position": {
+     "lat": 45.69176574,
+     "lng": -73.89592571
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 254,
+    "nom": "Parc Jacques-Viger",
+    "slug": "parc-jacques-viger",
+    "position": {
+     "lat": 45.67110733,
+     "lng": -73.88799617
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 257,
+    "nom": "Parc Pedro-Da Silva",
+    "slug": "parc-pedro-da-silva",
+    "position": {
+     "lat": 45.68420686,
+     "lng": -73.82811308
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     43
+    ]
+   },
+   {
+    "id": 1143,
+    "nom": "La Zone",
+    "slug": "la-zone",
+    "position": {
+     "lat": 45.6825506,
+     "lng": -73.87568689999999
+    },
+    "categoriesID": [
+     0,
+     2,
+     34,
+     39
+    ]
+   },
+   {
+    "id": 7762,
+    "nom": "Écocentre",
+    "slug": "ecocentre-3",
+    "position": {
+     "lat": 45.67619155371,
+     "lng": -73.848003780361
+    },
+    "categoriesID": [
+     0,
+     2,
+     35
+    ]
+   },
+   {
+    "id": 100,
+    "nom": "École Chante-Bois",
+    "slug": "ecole-chante-bois",
+    "position": {
+     "lat": 45.68152,
+     "lng": -73.88521
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 101,
+    "nom": "École de Fontainebleau",
+    "slug": "ecole-de-fontainebleau",
+    "position": {
+     "lat": 45.66756,
+     "lng": -73.80982
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 102,
+    "nom": "École de la Renaissance",
+    "slug": "ecole-de-la-renaissance",
+    "position": {
+     "lat": 45.65165,
+     "lng": -73.81502
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 103,
+    "nom": "École de la Seigneurie",
+    "slug": "ecole-de-la-seigneurie",
+    "position": {
+     "lat": 45.67903,
+     "lng": -73.87083
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 104,
+    "nom": "École de l'Aquarelle",
+    "slug": "ecole-de-laquarelle",
+    "position": {
+     "lat": 45.69878,
+     "lng": -73.90257
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 105,
+    "nom": "École de l'Envolée",
+    "slug": "ecole-de-lenvolee",
+    "position": {
+     "lat": 45.67899,
+     "lng": -73.90068
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 106,
+    "nom": "École des Ramilles",
+    "slug": "ecole-des-ramilles",
+    "position": {
+     "lat": 45.66822,
+     "lng": -73.89635
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 107,
+    "nom": "École des Semailles",
+    "slug": "ecole-des-semailles",
+    "position": {
+     "lat": 45.68918,
+     "lng": -73.8785
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 108,
+    "nom": "École Montessori International",
+    "slug": "ecole-montessori-international",
+    "position": {
+     "lat": 45.65155,
+     "lng": -73.79876
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 109,
+    "nom": "École Notre-Dame-de-l'Assomption",
+    "slug": "ecole-notre-dame-de-lassomption",
+    "position": {
+     "lat": 45.67515,
+     "lng": -73.88384
+    },
+    "categoriesID": [
+     0,
+     2,
+     36,
+     77
+    ]
+   },
+   {
+    "id": 110,
+    "nom": "École Pierre-Elliott-Trudeau",
+    "slug": "ecole-pierre-elliott-trudeau",
+    "position": {
+     "lat": 45.69499,
+     "lng": -73.91021
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 111,
+    "nom": "École Plateau Saint-Louis",
+    "slug": "ecole-plateau-saint-louis",
+    "position": {
+     "lat": 45.6523,
+     "lng": -73.84846
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 112,
+    "nom": "École secondaire Henri-Dunant",
+    "slug": "ecole-secondaire-henri-dunant",
+    "position": {
+     "lat": 45.66619,
+     "lng": -73.88325
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 113,
+    "nom": "École secondaire Lucille-Teasdale",
+    "slug": "ecole-secondaire-lucille-teasdale",
+    "position": {
+     "lat": 45.69828,
+     "lng": -73.89878
+    },
+    "categoriesID": [
+     0,
+     2,
+     36
+    ]
+   },
+   {
+    "id": 125,
+    "nom": "Parc du domaine vert",
+    "slug": "domaine-vert",
+    "position": {
+     "lat": 45.65832,
+     "lng": -73.90869
+    },
+    "categoriesID": [
+     0,
+     2,
+     41
+    ]
+   },
+   {
+    "id": 246,
+    "nom": "Parc canin des Bolivars",
+    "slug": "parc-canin-des-bolivars-1",
+    "position": {
+     "lat": 45.69874999,
+     "lng": -73.89563602
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 247,
+    "nom": "Parc Claude-Henri-Grignon",
+    "slug": "parc-claude-henri-grignon",
+    "position": {
+     "lat": 45.67669511,
+     "lng": -73.89282505
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 249,
+    "nom": "Parc Félix-Leclerc",
+    "slug": "parc-felix-leclerc",
+    "position": {
+     "lat": 45.67232428,
+     "lng": -73.8911443
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 251,
+    "nom": "Parc des Hirondelles",
+    "slug": "parc-des-hirondelles",
+    "position": {
+     "lat": 45.67785455,
+     "lng": -73.89983789
+    },
+    "categoriesID": [
+     0,
+     2,
+     43,
+     77
+    ]
+   },
+   {
+    "id": 252,
+    "nom": "Parc Jean-Louis-Bourgeois",
+    "slug": "jean-louis-bourgeois-1",
+    "position": {
+     "lat": 45.67907706,
+     "lng": -73.87789894
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 255,
+    "nom": "Parc canin de la Côte-Saint-Louis",
+    "slug": "parc-canin-de-la-cote-saint-louis-1",
+    "position": {
+     "lat": 45.66294717,
+     "lng": -73.84449832
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 256,
+    "nom": "Parc équestre",
+    "slug": "parc-equestre-1",
+    "position": {
+     "lat": 45.68367289,
+     "lng": -73.87206513
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 1408,
+    "nom": "Gare Blainville",
+    "slug": "gare-de-blainville",
+    "position": {
+     "lat": 45.670224,
+     "lng": -73.8658544
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 3198,
+    "nom": "Parc Ronald-Leduc",
+    "slug": "parc-ronald-leduc",
+    "position": {
+     "lat": 45.68285539,
+     "lng": -73.80133316
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 8529,
+    "nom": "Parc de Chambéry",
+    "slug": "parc-de-chambery",
+    "position": {
+     "lat": 45.67836759881,
+     "lng": -73.801786480666
+    },
+    "categoriesID": [
+     0,
+     2,
+     43
+    ]
+   },
+   {
+    "id": 124,
+    "nom": "Pavillon Oneil-Charron",
+    "slug": "pavillon-oneil-charron",
+    "position": {
+     "lat": 45.6832,
+     "lng": -73.87316
+    },
+    "categoriesID": [
+     0,
+     2,
+     44
+    ]
+   },
+   {
+    "id": 373,
+    "nom": "Parc de la Sentinelle",
+    "slug": "parc-de-la-sentinelle",
+    "position": {
+     "lat": 45.68854018,
+     "lng": -73.88700896
+    },
+    "categoriesID": [
+     0,
+     2,
+     69
+    ]
+   },
+   {
+    "id": 408,
+    "nom": "Local de gymnastique",
+    "slug": "local-de-gymnastique",
+    "position": {
+     "lat": 45.6731651,
+     "lng": -73.9030219
+    },
+    "categoriesID": [
+     0,
+     2,
+     70
+    ]
+   },
+   {
+    "id": 409,
+    "nom": "Local de judo",
+    "slug": "local-de-judo",
+    "position": {
+     "lat": 45.6731651,
+     "lng": -73.9030219
+    },
+    "categoriesID": [
+     0,
+     2,
+     71
+    ]
+   },
+   {
+    "id": 682,
+    "nom": "Jardin communautaire du Parc équestre",
+    "slug": "jardin-communautaire-du-parc-equestre",
+    "position": {
+     "lat": 45.68584305,
+     "lng": -73.87365359
+    },
+    "categoriesID": [
+     0,
+     2,
+     73
+    ]
+   },
+   {
+    "id": 114,
+    "nom": "Église Notre-Dame-de-l'Assomption",
+    "slug": "eglise-notre-dame-de-lassomption",
+    "position": {
+     "lat": 45.67472,
+     "lng": -73.88278
+    },
+    "categoriesID": [
+     0,
+     2,
+     59,
+     77
+    ]
+   },
+   {
+    "id": 1271,
+    "nom": "Sentiers du Plan Bouchard",
+    "slug": "boise-du-plan-bouchard-1",
+    "position": {
+     "lat": 45.6819544,
+     "lng": -73.86459308
+    },
+    "categoriesID": [
+     0,
+     2,
+     77
+    ]
+   },
+   {
+    "id": 1272,
+    "nom": "Intersection ch. du Plan-Bouchard/boul. du Curé-Labelle",
+    "slug": "intersection-ch-du-plan-bouchardboul-du-cure-labelle",
+    "position": {
+     "lat": 45.67489554,
+     "lng": -73.88162003
+    },
+    "categoriesID": [
+     0,
+     2,
+     77
+    ]
+   },
+   {
+    "id": 1273,
+    "nom": "1020, boul. du Curé-Labelle",
+    "slug": "1020-boul-du-cure-labelle",
+    "position": {
+     "lat": 45.67539164,
+     "lng": -73.8823298
+    },
+    "categoriesID": [
+     0,
+     2,
+     77
+    ]
+   },
+   {
+    "id": 1713,
+    "nom": "Place des spectacles",
+    "slug": "place-des-spectacles",
+    "position": {
+     "lat": 45.68093,
+     "lng": -73.876263
+    },
+    "categoriesID": [
+     0,
+     2,
+     78
+    ]
+   },
+   {
+    "id": 4461,
+    "nom": "Place de l'étang",
+    "slug": "place-de-letang",
+    "position": {
+     "lat": 45.68249,
+     "lng": -73.874839
+    },
+    "categoriesID": [
+     0,
+     2,
+     84,
+     102
+    ]
+   }
+  ]
+ }
+}

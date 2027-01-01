@@ -33,17 +33,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.IceSkating
+import com.example.loisirs.ExplorerRoute
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.IceSkating
+import androidx.compose.material.icons.outlined.LocalParking
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,7 +87,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.domain.AppThemeMode
-import com.example.loisirs.RecreationRoute
 import com.example.ui.components.openAndroidNotificationSettings
 import com.example.ui.components.rememberAnimationsEnabled
 import com.example.ui.screens.AboutScreen
@@ -102,15 +102,14 @@ import com.example.ui.viewmodel.HistoryViewModel
 import com.example.ui.viewmodel.HomeViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 
+const val ROUTE_EXPLORE = "explore"
 const val ROUTE_HOME = "home"
 const val ROUTE_HISTORY = "history"
-const val ROUTE_LOISIRS = "loisirs"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SETTINGS_IPHONE = "settings_iphone"
 const val ROUTE_SETTINGS_DIAGNOSTICS = "settings_diagnostics"
 const val ROUTE_SETTINGS_ABOUT = "settings_about"
 
-private val TOP_LEVEL_ROUTES = setOf(ROUTE_HOME, ROUTE_HISTORY, ROUTE_LOISIRS, ROUTE_SETTINGS)
 private val SETTINGS_SUB_ROUTES = setOf(
     ROUTE_SETTINGS_IPHONE,
     ROUTE_SETTINGS_DIAGNOSTICS,
@@ -128,24 +127,17 @@ private data class NavDestination(
 private val APP_DESTINATIONS = listOf(
     NavDestination(
         route = ROUTE_HOME,
-        label = "Accueil",
-        selectedIcon = Icons.Filled.Home,
-        unselectedIcon = Icons.Outlined.Home,
+        label = "Stationnement",
+        selectedIcon = Icons.Filled.LocalParking,
+        unselectedIcon = Icons.Outlined.LocalParking,
         testTag = "nav_home",
     ),
     NavDestination(
-        route = ROUTE_HISTORY,
-        label = "Historique",
-        selectedIcon = Icons.Filled.CalendarMonth,
-        unselectedIcon = Icons.Outlined.CalendarMonth,
-        testTag = "nav_history",
-    ),
-    NavDestination(
-        route = ROUTE_LOISIRS,
-        label = "Loisirs",
-        selectedIcon = Icons.Filled.IceSkating,
-        unselectedIcon = Icons.Outlined.IceSkating,
-        testTag = "nav_loisirs",
+        route = ROUTE_EXPLORE,
+        label = "Explorer",
+        selectedIcon = Icons.Filled.Explore,
+        unselectedIcon = Icons.Outlined.Explore,
+        testTag = "nav_explore",
     ),
     NavDestination(
         route = ROUTE_SETTINGS,
@@ -158,19 +150,20 @@ private val APP_DESTINATIONS = listOf(
 
 class MainActivity : ComponentActivity() {
     companion object {
+        const val ACTION_SHOW_PARKING = "com.example.action.SHOW_PARKING"
         const val ACTION_SHOW_UPDATES = "com.example.action.SHOW_UPDATES"
     }
 
-    private var openUpdates by mutableStateOf(false)
+    private var requestedAction by mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openUpdates = intent.action == ACTION_SHOW_UPDATES
+        requestedAction = intent.action
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openUpdates = savedInstanceState == null && intent?.action == ACTION_SHOW_UPDATES
+        if (savedInstanceState == null) requestedAction = intent?.action
         enableEdgeToEdge()
 
         val container = (application as StationnementApplication).container
@@ -202,7 +195,7 @@ class MainActivity : ComponentActivity() {
             }
 
             StationnementBlainvilleTheme(themeMode = prefs.themeMode) {
-                StationnementBlainvilleApp(container, openUpdates) { openUpdates = false }
+                StationnementBlainvilleApp(container, requestedAction) { requestedAction = null }
                 InAppUpdateDialog(container.updater)
             }
         }
@@ -219,8 +212,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 @Composable
 fun StationnementBlainvilleApp(
     container: AppContainer,
-    openUpdates: Boolean = false,
-    onUpdatesOpened: () -> Unit = {},
+    requestedAction: String? = null,
+    onActionHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -228,13 +221,16 @@ fun StationnementBlainvilleApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_HOME
-    val isTopLevelRoute = currentRoute in TOP_LEVEL_ROUTES
+    val selectedTab = when (currentRoute) {
+        ROUTE_HISTORY -> ROUTE_HOME
+        in SETTINGS_SUB_ROUTES -> ROUTE_SETTINGS
+        else -> currentRoute
+    }
+    var parkingRequest by rememberSaveable { mutableIntStateOf(0) }
 
-    val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
     val historyViewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.factory(container))
     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
 
-    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val historyState by historyViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -285,8 +281,10 @@ fun StationnementBlainvilleApp(
     val navigateToTopLevel: (String) -> Unit = { route ->
         if (route == ROUTE_SETTINGS && currentRoute in SETTINGS_SUB_ROUTES) {
             navController.popBackStack(ROUTE_SETTINGS, inclusive = false)
-        } else {
-            navController.navigate(route) {
+        } else if (route != currentRoute) {
+            // History belongs to the parking screen. Never restore it over tonight’s status.
+            if (currentRoute == ROUTE_HISTORY) navController.popBackStack()
+            if (route != ROUTE_HOME || currentRoute != ROUTE_HISTORY) navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     saveState = true
                 }
@@ -296,13 +294,21 @@ fun StationnementBlainvilleApp(
         }
     }
 
-    // A notification only opens the update screen. Download requires an explicit tap.
-    LaunchedEffect(openUpdates) {
-        if (openUpdates) {
-            navController.navigate(ROUTE_SETTINGS_ABOUT) { launchSingleTop = true }
-            settingsViewModel.checkForGitHubUpdate()
-            onUpdatesOpened()
+    // Status notifications always open the applicable night, even with a warm task.
+    LaunchedEffect(requestedAction) {
+        when (requestedAction) {
+            MainActivity.ACTION_SHOW_UPDATES -> {
+                navController.navigate(ROUTE_SETTINGS_ABOUT) { launchSingleTop = true }
+                settingsViewModel.checkForGitHubUpdate()
+            }
+            MainActivity.ACTION_SHOW_PARKING -> {
+                if (navController.currentDestination?.route != ROUTE_HOME) {
+                    navController.popBackStack(ROUTE_HOME, inclusive = false)
+                }
+                parkingRequest++
+            }
         }
+        if (requestedAction != null) onActionHandled()
     }
 
     // Display release notes ONCE after an application upgrade (never on first installation)
@@ -327,7 +333,7 @@ fun StationnementBlainvilleApp(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 AnimatedVisibility(
-                    visible = !useNavigationRail && isTopLevelRoute,
+                    visible = !useNavigationRail && currentRoute !in SETTINGS_SUB_ROUTES,
                     enter = fadeIn(tween(barAnimMs)) + slideInVertically(tween(barAnimMs)) { it / 2 },
                     exit = fadeOut(tween(barAnimMs)) + slideOutVertically(tween(barAnimMs)) { it / 2 },
                 ) {
@@ -336,7 +342,7 @@ fun StationnementBlainvilleApp(
                         tonalElevation = 0.dp,
                     ) {
                         APP_DESTINATIONS.forEach { dest ->
-                            val selected = currentRoute == dest.route
+                            val selected = selectedTab == dest.route
                             val showBadge = dest.route == ROUTE_SETTINGS && hasUpdateBadge
                             NavigationBarItem(
                                 selected = selected,
@@ -348,7 +354,7 @@ fun StationnementBlainvilleApp(
                                         showUpdateBadge = showBadge,
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = { Text(dest.label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                                 modifier = Modifier.testTag(dest.testTag),
                             )
                         }
@@ -363,11 +369,11 @@ fun StationnementBlainvilleApp(
             ) {
                 if (useNavigationRail) {
                     NavigationRail(
+                        modifier = Modifier.widthIn(min = 120.dp),
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         APP_DESTINATIONS.forEach { dest ->
-                            val selected = currentRoute == dest.route ||
-                                (dest.route == ROUTE_SETTINGS && currentRoute in SETTINGS_SUB_ROUTES)
+                            val selected = selectedTab == dest.route
                             val showBadge = dest.route == ROUTE_SETTINGS && hasUpdateBadge
                             NavigationRailItem(
                                 selected = selected,
@@ -379,7 +385,7 @@ fun StationnementBlainvilleApp(
                                         showUpdateBadge = showBadge,
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = { Text(dest.label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                                 modifier = Modifier.testTag(dest.testTag),
                             )
                         }
@@ -403,12 +409,23 @@ fun StationnementBlainvilleApp(
                         fadeOut(animationSpec = tween(navAnimMs, easing = FastOutSlowInEasing))
                     },
                 ) {
+                    composable(ROUTE_EXPLORE) {
+                        ExplorerRoute(container.okHttpClient)
+                    }
+
                     composable(ROUTE_HOME) {
+                        val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
+                        val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
                         HomeScreen(
                             uiState = homeState,
                             notificationSystemStatus = notificationSystemStatus,
                             onAuthorizeNotifications = authorizeNotifications,
                             onRefresh = { homeViewModel.refreshNow("MANUAL") },
+                            recentNights = historyState.recentNights,
+                            parkingRequest = parkingRequest,
+                            onOpenHistory = {
+                                navController.navigate(ROUTE_HISTORY) { launchSingleTop = true }
+                            },
                         )
                     }
 
@@ -424,11 +441,8 @@ fun StationnementBlainvilleApp(
                             onToggleStatusFilter = historyViewModel::toggleStatusFilter,
                             onClearStatusFilters = historyViewModel::clearStatusFilters,
                             onRefresh = historyViewModel::refreshHistory,
+                            onBack = { navController.popBackStack() },
                         )
-                    }
-
-                    composable(ROUTE_LOISIRS) {
-                        RecreationRoute(container.okHttpClient)
                     }
 
                     composable(ROUTE_SETTINGS) {

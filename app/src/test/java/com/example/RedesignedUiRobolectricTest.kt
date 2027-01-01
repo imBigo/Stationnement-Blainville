@@ -44,6 +44,7 @@ import com.example.ui.viewmodel.HistoryUiState
 import com.example.ui.viewmodel.HomeUiState
 import com.example.ui.viewmodel.MonthlySummaryStats
 import com.example.ui.viewmodel.SettingsUiState
+import com.example.ui.viewmodel.recentNights
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -156,7 +157,25 @@ class RedesignedUiRobolectricTest {
     )
 
     @Test
+    fun recentHistoryKeepsSevenDatesAcrossNewYearAndSkipsUnconfirmedNights() {
+        val target = LocalDate.of(2027, 1, 3)
+        fun record(ago: Long, status: ParkingStatus) = ParkingRecordEntity(
+            dateIso = target.minusDays(ago).toString(), status = status.name,
+            rawStatusText = "", rawDateText = "", updatedAtEpochMillis = 1L,
+        )
+        val ignored = listOf(record(8, ParkingStatus.PROHIBITED), record(2, ParkingStatus.UNAVAILABLE),
+            record(0, ParkingStatus.AUTHORIZED_EVEN), record(-1, ParkingStatus.AUTHORIZED_ODD))
+        assertTrue(recentNights(ignored, target).isEmpty())
+        val days = recentNights(ignored + listOf(record(7, ParkingStatus.AUTHORIZED_ODD),
+            record(1, ParkingStatus.PROHIBITED)), target)
+        assertEquals(listOf(27, 28, 29, 30, 31, 1, 2), days.map { it.date.dayOfMonth })
+        assertEquals(listOf(ParkingStatus.AUTHORIZED_ODD, null, null, null, null, null,
+            ParkingStatus.PROHIBITED), days.map { it.status })
+    }
+
+    @Test
     fun homeScreen_authorizedOdd_rendersRefinedHierarchyAndDetailsBottomSheet() {
+        var historyOpened = false
         val resolved = ResolvedParkingState(
             targetDate = LocalDate.of(2026, 12, 23),
             status = ParkingStatus.AUTHORIZED_ODD,
@@ -173,6 +192,7 @@ class RedesignedUiRobolectricTest {
         composeRule.setContent {
             StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
                 HomeScreen(
+                    onOpenHistory = { historyOpened = true },
                     uiState = HomeUiState(
                         resolvedState = resolved,
                         preferences = UserPreferences(notificationsEnabled = true),
@@ -191,7 +211,9 @@ class RedesignedUiRobolectricTest {
         composeRule.onNodeWithTag("official_site_button").assertExists()
         composeRule.onNodeWithTag("notifications_blocked_banner").assertDoesNotExist()
 
-        composeRule.onNodeWithTag("home_details_info_button").performClick()
+        composeRule.onNodeWithTag("nav_history").performScrollTo().performClick()
+        assertTrue(historyOpened)
+        composeRule.onNodeWithTag("home_details_info_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Détails de vérification").assertExists()
         composeRule.onNodeWithText("Dernière vérification").assertExists()
@@ -347,6 +369,7 @@ class RedesignedUiRobolectricTest {
     fun historyScreen_rendersFrenchPluralsTodayJumpButtonAndListToggle() {
         var requestedMode: HistoryDisplayMode? = null
         var jumpedToToday = false
+        var returnedToParking = false
         val sampleDate = LocalDate.of(2026, 12, 22)
         val record = ParkingRecordEntity(
             dateIso = sampleDate.toString(),
@@ -378,6 +401,7 @@ class RedesignedUiRobolectricTest {
                     onPreviousMonth = {},
                     onNextMonth = {},
                     onJumpToToday = { jumpedToToday = true },
+                    onBack = { returnedToParking = true },
                     onSelectDate = {},
                     onDisplayModeChange = { requestedMode = it },
                     onRefresh = {},
@@ -401,6 +425,8 @@ class RedesignedUiRobolectricTest {
         composeRule.onNodeWithTag("history_mode_calendar").performClick()
         composeRule.waitForIdle()
         assertTrue(requestedMode == HistoryDisplayMode.CALENDAR)
+        composeRule.onNodeWithTag("history_back").performClick()
+        assertTrue(returnedToParking)
     }
 
     @Test
@@ -438,7 +464,7 @@ class RedesignedUiRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("NOTIFICATIONS").assertExists()
+        composeRule.onNodeWithText("ALERTES DE STATIONNEMENT").assertExists()
         composeRule.onNodeWithText("Types d'alertes").assertExists()
         composeRule.onNodeWithText("Notifications iPhone").assertExists()
 
@@ -503,10 +529,10 @@ class RedesignedUiRobolectricTest {
     fun aboutScreen_rendersDeveloperVersionUpdateAvailableReleaseNotesAndSourceDisclosure() {
         val release = GitHubReleaseInfo(
             tagName = "v99.0",
-            releaseName = "Stationnement Blainville v99.0",
+            releaseName = "Repères Blainville v99.0",
             notesPreview = "Corrections mineures et amélioration de la lisibilité.",
             fullReleaseNotes = """
-                Stationnement Blainville v99.0 (versionCode: 8)
+                Repères Blainville v99.0 (versionCode: 8)
                 ### Affichage
                 Corrections mineures et amélioration de la **lisibilité**.
                 Consultez le [guide](https://github.com/imBigo/Stationnement-Blainville).
@@ -540,7 +566,7 @@ class RedesignedUiRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Stationnement Blainville").assertExists()
+        composeRule.onNodeWithText("Repères Blainville").assertExists()
         composeRule.onNodeWithText("Développé par imBigo").assertExists()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
         composeRule.onNodeWithText("Mise à jour disponible").assertExists()

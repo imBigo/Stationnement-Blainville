@@ -31,6 +31,19 @@ import java.io.ByteArrayOutputStream
 class GitHubUpdateClientTest {
 
     @Test
+    fun rebrandingKeepsExistingInstallationsAndReleaseNotesCompatible() {
+        assertEquals("com.aistudio.blainvilleparking.k7m2x9", BuildConfig.APPLICATION_ID)
+        val header = "Repères Blainville v3.0.0 (versionCode: 23)"
+        val oldHeader = "Stationnement Blainville v2.4.0 (versionCode: 16)"
+        for (title in listOf(oldHeader, header)) {
+            assertEquals(listOf("Explorer"), com.example.ui.screens.releaseNoteLines("$title\nExplorer"))
+        }
+        val code = GitHubUpdateClient.extractVersionCodeMetadata(header, "Repères Blainville v3.0.0")
+        assertEquals(23, code)
+        assertTrue(GitHubUpdateClient.isRemoteReleaseNewer("v3.0.0", "2.4.0", code, 16))
+    }
+
+    @Test
     fun `default repo and placeholder migration preserve valid custom repos while migrating placeholders`() {
         assertEquals("imBigo/Stationnement-Blainville", GitHubUpdateClient.DEFAULT_REPO_SLUG)
         assertEquals("Stationnement-Blainville.apk", GitHubUpdateClient.EXPECTED_APK_FILENAME)

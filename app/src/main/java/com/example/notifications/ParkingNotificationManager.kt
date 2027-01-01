@@ -130,6 +130,7 @@ class ParkingNotificationManager(private val context: Context) {
         val notificationId = if (isTest) NOTIFICATION_ID_TEST else NOTIFICATION_ID_DAILY
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_SHOW_PARKING
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val openAppPendingIntent = PendingIntent.getActivity(
@@ -269,47 +270,37 @@ class ParkingNotificationManager(private val context: Context) {
             isTest: Boolean = false,
         ): NotificationContent {
             val range = BlainvilleTimeRules.formatNightRangeFr(targetDate)
-            val prefix = when {
-                isTest -> "[Test] "
-                isUpdate -> "[Mise à jour] "
-                else -> ""
-            }
+            val prefix = if (isTest) "[Test] " else ""
+            val change = if (isUpdate && !isTest) " [Mise à jour]" else ""
 
             return when (status) {
-                ParkingStatus.AUTHORIZED_EVEN -> NotificationContent(
-                    title = "${prefix}\uD83D\uDFE2 Stationnement autorisé",
-                    shortBody = "Cette nuit, $range — Adresses paires seulement",
-                    bigTextBody = "Cette nuit, $range\nAdresses paires seulement\nDe minuit à 7 h",
-                    actionLabel = "Site officiel",
-                    actionUrl = BlainvilleWebClient.URL_OVERNIGHT_PARKING,
-                )
-
-                ParkingStatus.AUTHORIZED_ODD -> NotificationContent(
-                    title = "${prefix}\uD83D\uDFE2 Stationnement autorisé",
-                    shortBody = "Cette nuit, $range — Adresses impaires seulement",
-                    bigTextBody = "Cette nuit, $range\nAdresses impaires seulement\nDe minuit à 7 h",
-                    actionLabel = "Site officiel",
-                    actionUrl = BlainvilleWebClient.URL_OVERNIGHT_PARKING,
-                )
-
-                ParkingStatus.PARTIALLY_AUTHORIZED_EVEN -> NotificationContent(
-                    title = "${prefix}\uD83D\uDFE1 Stationnement partiellement autorisé",
-                    shortBody = "Adresses paires seulement. Certaines rues sont exclues.",
-                    bigTextBody = "Cette nuit, $range\nAdresses paires seulement.\nCertaines rues sont exclues.\nDe minuit à 7 h — Consultez les restrictions.",
-                    actionLabel = "Voir les restrictions",
-                    actionUrl = BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS,
-                )
-
-                ParkingStatus.PARTIALLY_AUTHORIZED_ODD -> NotificationContent(
-                    title = "${prefix}\uD83D\uDFE1 Stationnement partiellement autorisé",
-                    shortBody = "Adresses impaires seulement. Certaines rues sont exclues.",
-                    bigTextBody = "Cette nuit, $range\nAdresses impaires seulement.\nCertaines rues sont exclues.\nDe minuit à 7 h — Consultez les restrictions.",
-                    actionLabel = "Voir les restrictions",
-                    actionUrl = BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS,
-                )
+                ParkingStatus.AUTHORIZED_EVEN,
+                ParkingStatus.AUTHORIZED_ODD,
+                ParkingStatus.PARTIALLY_AUTHORIZED_EVEN,
+                ParkingStatus.PARTIALLY_AUTHORIZED_ODD,
+                -> {
+                    // The official side always wins, even when it differs from the date's parity.
+                    val side = if (status.isEvenSide) "PAIR" else "IMPAIR"
+                    val addresses = if (status.isEvenSide) "Adresses paires seulement" else "Adresses impaires seulement"
+                    val endings = if (status.isEvenSide) "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
+                    val partial = status.isPartiallyAuthorized
+                    val statusLine = if (partial) "🟡 Autorisé sauf certaines rues" else "🟢 Autorisé"
+                    NotificationContent(
+                        title = "${prefix}Côté $side$change",
+                        shortBody = statusLine,
+                        bigTextBody = buildString {
+                            appendLine(statusLine)
+                            appendLine("$addresses · Finissant par $endings.")
+                            append("Nuit $range · De minuit à 7 h")
+                        },
+                        actionLabel = if (partial) "Voir les restrictions" else "Site officiel",
+                        actionUrl = if (partial) BlainvilleWebClient.URL_MUNICIPAL_REGULATIONS
+                            else BlainvilleWebClient.URL_OVERNIGHT_PARKING,
+                    )
+                }
 
                 ParkingStatus.PROHIBITED -> NotificationContent(
-                    title = "${prefix}\uD83D\uDD34 Stationnement interdit",
+                    title = "${prefix}\uD83D\uDD34 Stationnement interdit$change",
                     shortBody = "Cette nuit, $range — Interdit dans les rues (minuit à 7 h)",
                     bigTextBody = "Cette nuit, $range\nStationnement interdit dans les rues\nDe minuit à 7 h",
                     actionLabel = "Site officiel",
@@ -320,7 +311,7 @@ class ParkingNotificationManager(private val context: Context) {
                 ParkingStatus.UNAVAILABLE,
                 ParkingStatus.OFF_SEASON,
                 -> NotificationContent(
-                    title = "${prefix}\u26A0\uFE0F Stationnement non confirmé",
+                    title = "${prefix}\u26A0\uFE0F Stationnement non confirmé$change",
                     shortBody = "Impossible de confirmer le stationnement de cette nuit. Consultez le site de la Ville.",
                     bigTextBody = "Impossible de confirmer le stationnement de cette nuit ($range).\nConsultez le site officiel de la Ville de Blainville.",
                     actionLabel = "Site officiel",

@@ -135,10 +135,10 @@ fun AboutScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_stat_parking),
-                                contentDescription = stringResource(R.string.app_name),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(34.dp),
+                                painter = painterResource(id = R.drawable.ic_lieux),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.Unspecified,
+                                modifier = Modifier.size(64.dp),
                             )
                         }
 
@@ -168,7 +168,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Alertes de stationnement de nuit du 15\u00A0novembre au 21\u00A0mars, carte et horaires des patinoires et des terrains de baseball de Blainville.",
+                            text = "Consultez les consignes de stationnement de nuit, explorez les lieux de Blainville et vérifiez l’état des patinoires et des terrains de baseball.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

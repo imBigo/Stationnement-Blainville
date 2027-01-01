@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,6 +99,77 @@ internal fun ParkDetails(
     var selected by remember(initial.parkKey) { mutableStateOf(initial.kind) }
     val item = group.firstOrNull { it.kind == selected } ?: initial
     val schedule = remember(item.hours, date) { item.hours.schedule(date) }
+    SlidingSheet(item.park, "park", tick, dismiss, favorite, star) {
+        if (board.failed || board.loading) Text("Données en mémoire", color = colors.error)
+        if (separate) Text("Choisis une surface pour voir son horaire.",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(18.dp)) {
+            Column {
+                group.forEachIndexed { i, surface ->
+                    if (i > 0) HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(horizontal = 12.dp))
+                    val active = item == surface
+                    val select = if (!separate) Modifier else Modifier.selectable(active, role = Role.RadioButton) {
+                        if (!active) { tick(); selected = surface.kind }
+                    }
+                    Row(Modifier.fillMaxWidth().then(select).heightIn(min = 46.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (separate) RadioButton(selected = active, onClick = null, modifier = Modifier.size(18.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(surface.shortName, style = MaterialTheme.typography.titleSmall)
+                            if (surface.condition == Condition.UNKNOWN || surface.condition == Condition.TEMPORARY) {
+                                val note = if (surface.condition == Condition.UNKNOWN &&
+                                    surface.notice.normalized().startsWith("ouvert")) "Horaire à confirmer"
+                                    else surface.notice.ifBlank { "État non précisé" }
+                                Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        StatusBadge(surface.condition)
+                    }
+                }
+            }
+        }
+        if (item.address.isNotBlank()) Text(item.address, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (item.point != null || item.mapUrl != null) {
+                FilledTonalButton(onClick = {
+                    if (item.point != null) { tick(); showMap() }
+                    else item.mapUrl?.let { openExternalUrl(context, it) }
+                }) {
+                    Icon(Icons.Rounded.Place, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (item.point != null) "Carte" else "Carte Ville")
+                }
+            }
+            TextButton(onClick = { openExternalUrl(context, item.cityUrl) }) {
+                Text("Fiche officielle")
+                Spacer(Modifier.width(5.dp))
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(15.dp))
+            }
+        }
+        val order = item.hours.indices.sortedBy { it != schedule.active }
+        for (index in order) {
+            key(item.hours, date, index) {
+                HoursSection(item.hours[index].title, schedule.rows[index], index == schedule.active, tick)
+            }
+        }
+        board.snapshot?.report?.published?.let {
+            Text("Mise à jour de la Ville le $it", style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun SlidingSheet(
+    title: String, tag: String, tick: () -> Unit, dismiss: () -> Unit,
+    favorite: Boolean = false, star: (() -> Unit)? = null,
+    expanded: Boolean = false, footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
     // Keep the drag anchor independent of the changing top inset. Only the body scrolls.
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.86f
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -114,7 +187,7 @@ internal fun ParkDetails(
     )
     val onThreshold by rememberUpdatedState(tick)
     val onDismiss by rememberUpdatedState(dismiss)
-    // Attach inside the modal, where y=0 is always the top of this park's sheet.
+    // Attach inside the modal, where y=0 is always the top of the sheet.
     val dismissGesture = Modifier.pointerInput(scroll, closing) {
         var signaled = false
         if (closing) return@pointerInput
@@ -151,10 +224,12 @@ internal fun ParkDetails(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight + 48.dp)
-            .then(dismissGesture).navigationBarsPadding()
-            .testTag("park_details")) {
+            .then(dismissGesture)
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.navigationBarsIgnoringVisibility)
+                .only(WindowInsetsSides.Bottom))
+            .testTag("${tag}_details")) {
             Column(Modifier.fillMaxWidth().onSizeChanged { headerBottom = it.height }) {
-                Box(Modifier.fillMaxWidth().height(48.dp).testTag("park_grip"),
+                Box(Modifier.fillMaxWidth().height(48.dp).testTag("${tag}_grip"),
                     contentAlignment = Alignment.Center) {
                     Surface(
                         modifier = Modifier.width(if (ready) 60.dp else 44.dp).height(5.dp),
@@ -163,82 +238,30 @@ internal fun ParkDetails(
                     ) {}
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
-                    .testTag("park_header"), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = star, modifier = Modifier.size(48.dp).testTag("park_favorite")) {
+                    .testTag("${tag}_header"), verticalAlignment = Alignment.CenterVertically) {
+                    if (star != null) IconButton(onClick = star, modifier = Modifier.size(48.dp).testTag("${tag}_favorite")) {
                         Icon(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
                             tint = if (favorite) favoriteColor() else colors.onSurfaceVariant)
                     }
-                    Text(item.park, Modifier.weight(1f).padding(horizontal = 4.dp),
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                    Text(title, Modifier.weight(1f).semantics { heading() }
+                        .padding(start = if (star == null) 12.dp else 4.dp, end = 4.dp),
+                        textAlign = if (star == null) TextAlign.Start else TextAlign.Center,
+                        style = if (star == null) MaterialTheme.typography.titleLarge
+                            else MaterialTheme.typography.headlineSmall)
                     IconButton(onClick = { tick(); dismiss() }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, "Fermer la fiche")
+                        Icon(Icons.Rounded.Close, if (star == null) "Fermer" else "Fermer la fiche")
                     }
                 }
+                if (star == null) HorizontalDivider(color = colors.outlineVariant)
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false)
-                .testTag("park_scroll").verticalScroll(scroll)
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (board.failed || board.loading) Text("Données en mémoire", color = colors.error)
-                if (separate) Text("Choisis une surface pour voir son horaire.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(18.dp)) {
-                    Column {
-                        group.forEachIndexed { i, surface ->
-                            if (i > 0) HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(horizontal = 12.dp))
-                            val active = item == surface
-                            val select = if (!separate) Modifier else Modifier.selectable(active, role = Role.RadioButton) {
-                                if (!active) { tick(); selected = surface.kind }
-                            }
-                            Row(Modifier.fillMaxWidth().then(select).heightIn(min = 46.dp)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (separate) RadioButton(selected = active, onClick = null, modifier = Modifier.size(18.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(surface.shortName, style = MaterialTheme.typography.titleSmall)
-                                    if (surface.condition == Condition.UNKNOWN || surface.condition == Condition.TEMPORARY) {
-                                        val note = if (surface.condition == Condition.UNKNOWN &&
-                                            surface.notice.normalized().startsWith("ouvert")) "Horaire à confirmer"
-                                            else surface.notice.ifBlank { "État non précisé" }
-                                        Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                    }
-                                }
-                                StatusBadge(surface.condition)
-                            }
-                        }
-                    }
-                }
-                if (item.address.isNotBlank()) Text(item.address, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (item.point != null || item.mapUrl != null) {
-                        FilledTonalButton(onClick = {
-                            if (item.point != null) { tick(); showMap() }
-                            else item.mapUrl?.let { openExternalUrl(context, it) }
-                        }) {
-                            Icon(Icons.Rounded.Place, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(if (item.point != null) "Carte" else "Carte Ville")
-                        }
-                    }
-                    TextButton(onClick = { openExternalUrl(context, item.cityUrl) }) {
-                        Text("Fiche officielle")
-                        Spacer(Modifier.width(5.dp))
-                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(15.dp))
-                    }
-                }
-                val order = item.hours.indices.sortedBy { it != schedule.active }
-                for (index in order) {
-                    key(item.hours, date, index) {
-                        HoursSection(item.hours[index].title, schedule.rows[index], index == schedule.active, tick)
-                    }
-                }
-                board.snapshot?.report?.published?.let {
-                    Text("Mise à jour de la Ville le $it", style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
-                }
+            Column(Modifier.fillMaxWidth().weight(1f, fill = expanded)
+                .testTag("${tag}_scroll").verticalScroll(scroll)
+                .padding(start = 20.dp, end = 20.dp, top = if (star == null) 12.dp else 0.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (star == null) 0.dp else 8.dp)) {
+                content()
             }
+            footer?.invoke()
         }
     }
 }

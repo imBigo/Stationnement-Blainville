@@ -133,7 +133,7 @@ class ParkingWidget : GlanceAppWidget() {
         throwable: Throwable,
     ) {
         val fallback = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply {
-            setTextViewText(android.R.id.text1, "Stationnement Blainville — Touchez pour ouvrir")
+            setTextViewText(android.R.id.text1, "${context.getString(R.string.app_name)} — Touchez pour ouvrir")
         }
         AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, fallback)
     }
@@ -393,7 +393,7 @@ private fun LargeParkingWidgetContent(
         ) {
             Text(
                 text = if (state.status == ParkingStatus.OFF_SEASON) {
-                    "Stationnement Blainville"
+                    androidx.glance.LocalContext.current.getString(R.string.app_name)
                 } else {
                     "Minuit à 7 h · Blainville"
                 },

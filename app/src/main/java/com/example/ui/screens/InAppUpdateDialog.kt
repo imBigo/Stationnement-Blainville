@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.updates.InAppUpdater
 import com.example.updates.InstallState
 
@@ -49,7 +50,7 @@ internal fun InAppUpdateDialog(updater: InAppUpdater) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (state) {
                     is InstallState.Permission -> Text(
-                        "Pour continuer, activez « Autoriser depuis cette source » pour Stationnement Blainville, puis revenez ici. Android vous demandera de confirmer l’installation.",
+                        "Pour continuer, activez « Autoriser depuis cette source » pour ${context.getString(R.string.app_name)}, puis revenez ici. Android vous demandera de confirmer l’installation.",
                     )
                     is InstallState.Download -> {
                         val percent = state.percent

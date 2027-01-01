@@ -94,7 +94,7 @@ case "${1:-}" in
     expected=$(cat "$RUNNER_TEMP/expected-cert")
     notes="$RUNNER_TEMP/release-notes.md"
     {
-      echo "Stationnement Blainville $tag (versionCode: $code)"
+      echo "Repères Blainville $tag (versionCode: $code)"
       echo
       if [[ "$expected" == initial ]]; then
         echo "### Première version avec signature permanente"
@@ -106,7 +106,7 @@ case "${1:-}" in
       if [[ -s "app/src/main/assets/releases/$version.txt" ]]; then
         cat "app/src/main/assets/releases/$version.txt"
         echo
-        echo "Pour installer la mise à jour, ouvrez Paramètres → À propos → Vérifier les mises à jour dans l’application."
+        echo "Pour installer la mise à jour, ouvrez Réglages → À propos → Vérifier les mises à jour dans l’application."
       elif [[ "$tag" == v2.2 ]]; then
         echo "### Mises à jour dans l’application"
         echo "À partir de cette version, les prochaines mises à jour pourront être installées depuis l’application. Le téléchargement affiche sa progression et ne laisse aucun APK dans le dossier Téléchargements. Android vous demandera de confirmer."
@@ -127,7 +127,21 @@ case "${1:-}" in
     } > "$notes"
     # 'create' fails on an existing release. Never overwrite the installed version's APK.
     gh release create "$tag" "$out" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-      --title "Stationnement Blainville $tag" --notes-file "$notes" --latest
+      --title "Repères Blainville $tag" --notes-file "$notes" --latest
+    # Check the same stable feed and APK digest used by the Android updater.
+    digest="sha256:$(sha256sum "$out" | cut -d' ' -f1)"
+    for delay in 0 3 8 15 30; do
+      sleep "$delay"
+      if gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json" &&
+          jq -e --arg tag "$tag" --arg asset "$asset" --arg digest "$digest" \
+            '.tag_name == $tag and (.draft == false) and (.prerelease == false) and
+             any(.assets[]; .name == $asset and .state == "uploaded" and .digest == $digest)' \
+            "$RUNNER_TEMP/latest.json" > /dev/null; then
+        echo "Version stable vérifiée : $tag · $asset · $digest"
+        exit 0
+      fi
+    done
+    die "Version créée, mais le flux des mises à jour ne confirme pas encore l’APK signé."
     ;;
   *) die "Utilisation : release.sh check|sign|publish" ;;
 esac

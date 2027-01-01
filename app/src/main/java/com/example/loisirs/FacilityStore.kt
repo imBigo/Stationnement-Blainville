@@ -22,8 +22,7 @@ internal data class Snapshot(val report: Report, val checkedAt: Long)
 internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
     private val dir = context.cacheDir
     private val settings = context.getSharedPreferences("loisirs", Context.MODE_PRIVATE)
-    private val http = baseClient.newBuilder().followSslRedirects(false)
-        .callTimeout(15, TimeUnit.SECONDS).build()
+    private val city = CityClient(baseClient)
 
     var favorites: Set<String>
         get() = settings.getStringSet("favoris", emptySet()).orEmpty().toSet()
@@ -42,12 +41,7 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
     }
 
     suspend fun refresh(sport: Sport): Snapshot {
-        val request = Request.Builder().url(sport.url)
-            .header("Accept-Language", "fr-CA,fr;q=0.9")
-            .header("Cache-Control", "no-cache")
-            .header("User-Agent", "StationnementBlainvilleAndroid/${BuildConfig.VERSION_NAME} (+https://github.com/imBigo/Stationnement-Blainville)")
-            .build()
-        val html = download(request)
+        val html = city.get(sport.url)
         return withContext(Dispatchers.IO) {
             val report = FacilityParser.parse(sport, html)
             val snapshot = Snapshot(report, System.currentTimeMillis())
@@ -67,6 +61,20 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
             snapshot
         }
     }
+}
+
+internal class CityClient(baseClient: OkHttpClient) {
+    private val http = baseClient.newBuilder().followRedirects(false).followSslRedirects(false)
+        .callTimeout(15, TimeUnit.SECONDS).build()
+
+    suspend fun get(url: String): String {
+        val request = Request.Builder().url(url)
+            .header("Accept-Language", "fr-CA,fr;q=0.9")
+            .header("Cache-Control", "no-cache")
+            .header("User-Agent", "StationnementBlainvilleAndroid/${BuildConfig.VERSION_NAME} (+https://github.com/imBigo/Stationnement-Blainville)")
+            .build()
+        return download(request)
+    }
 
     private suspend fun download(request: Request): String = suspendCancellableCoroutine { result ->
         val call = http.newCall(request)
@@ -81,7 +89,7 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
                     val html = response.use {
                         val body = it.body ?: throw IOException("Page vide")
                         if (!it.isSuccessful || it.request.url.host != "blainville.ca" ||
-                            !it.request.url.isHttps || !it.request.url.encodedPath.endsWith(request.url.encodedPath)
+                            !it.request.url.isHttps || it.request.url != request.url
                         ) throw IOException("Page municipale indisponible")
                         val source = body.source()
                         if (source.request(2_000_001L)) throw IOException("Page trop volumineuse")
