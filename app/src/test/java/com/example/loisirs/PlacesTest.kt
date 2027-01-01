@@ -132,6 +132,33 @@ class PlacesTest {
         }
     }
 
+    @Test fun combineMapLayersAndRestorePlaceMarkers() {
+        render(AppThemeMode.LIGHT)
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("municipal_layers").assertDoesNotExist()
+        rule.onNodeWithTag("map_layers").performClick()
+        rule.onNodeWithTag("districts_switch").performClick()
+        rule.onNodeWithTag("district_picker").performClick()
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("district_12").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("district_12").performScrollTo().performClick()
+        rule.onNodeWithTag("cycles_all").performScrollTo().performClick()
+        rule.onNodeWithTag("cycle_99").performScrollTo().assertIsOn().performClick()
+        rule.onNodeWithTag("layers_markers").performScrollTo().performClick()
+        rule.onNodeWithTag("layers_apply").performClick()
+        rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
+        rule.onNodeWithText("12 · Henri-Dunant").assertIsDisplayed()
+        rule.onNodeWithText("Liste").performClick()
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("map_layers").performClick()
+        rule.onNodeWithTag("cycle_98").assertIsOn()
+        rule.onNodeWithTag("cycle_99").assertIsOff()
+        rule.onNodeWithTag("layers_markers").assertIsOff()
+        rule.onNodeWithText("Réinitialiser").performClick()
+        rule.onNodeWithTag("layers_apply").performClick()
+        rule.onNodeWithTag("municipal_layers").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Parc du domaine vert").assertIsDisplayed()
+    }
+
     @Test fun searchFavoriteOpenSheetAndLocateLibrary() {
         render(AppThemeMode.DARK)
         rule.onNodeWithContentDescription("Rechercher un lieu").performClick()

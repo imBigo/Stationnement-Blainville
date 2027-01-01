@@ -223,6 +223,10 @@ class RecreationUiTest {
             rule.waitForIdle()
         }
         rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("map_layers").performClick()
+        rule.onNodeWithTag("cycle_98").performScrollTo().performClick()
+        rule.onNodeWithTag("layers_apply").assertIsEnabled().performClick()
+        rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
         settle()
         val initial = fetched.toList()
         assertTrue(initial.isNotEmpty())

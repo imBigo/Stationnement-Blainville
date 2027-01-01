@@ -3,6 +3,7 @@ package com.example.loisirs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -71,7 +73,7 @@ internal fun <T : MapTarget> clusters(pins: List<T>, camera: Camera): List<List<
 internal fun ParkMap(
     groups: List<List<Facility>>, stars: Set<String>, focus: String?, focusRequest: Int,
     fetchTile: suspend (Tile) -> ImageBitmap?, tick: () -> Unit,
-    open: (Facility) -> Unit, muted: Boolean, filtered: Boolean,
+    open: (Facility) -> Unit, muted: Boolean, filtered: Boolean, layers: MapLayerState,
 ) {
     val pins = remember(groups) {
         groups.mapNotNull { group ->
@@ -83,7 +85,7 @@ internal fun ParkMap(
             style = MaterialTheme.typography.bodySmall)
     }
     CityMap(pins, focus, focusRequest, fetchTile, tick, { open(it.item) }, muted,
-        filtered, "Voir tous les parcs") { modifier, cluster, action ->
+        filtered, "Voir tous les parcs", layers) { modifier, cluster, action ->
         ParkMarker(modifier, cluster, stars, muted, action)
     }
 }
@@ -92,7 +94,7 @@ internal fun ParkMap(
 internal fun <T : MapTarget> CityMap(
     pins: List<T>, focus: String?, focusRequest: Int, fetchTile: suspend (Tile) -> ImageBitmap?,
     tick: () -> Unit, open: (T) -> Unit, muted: Boolean, filtered: Boolean, resetLabel: String,
-    marker: @Composable (Modifier, List<T>, () -> Unit) -> Unit,
+    settings: MapLayerState, marker: @Composable (Modifier, List<T>, () -> Unit) -> Unit,
 ) {
     var nearby by remember(pins) { mutableStateOf<List<T>>(emptyList()) }
     if (nearby.isNotEmpty()) MapPanel("Au même endroit", { nearby = emptyList() }) {
@@ -105,6 +107,10 @@ internal fun <T : MapTarget> CityMap(
     val density = LocalDensity.current.density.toDouble()
     val resources = LocalContext.current.resources
     val outline = remember(resources) { municipalOutline(resources) }
+    val choice = settings.choice
+    val data = settings.data
+    val district = data?.districts?.firstOrNull { it.number == choice.selected }
+    var route by remember(choice) { mutableStateOf<CycleKind?>(null) }
     var credits by remember { mutableStateOf(false) }
     if (credits) MapCredits { credits = false }
     var fix by remember { mutableStateOf<MapFix?>(null) }
@@ -116,14 +122,24 @@ internal fun <T : MapTarget> CityMap(
         val outside = remember(pins, outline) {
             pins.filterNot { it.world.inside(outline) }.mapTo(mutableSetOf()) { it.mapKey }
         }
-        val initial = remember(outline, positions, width, height) {
-            Camera.fit(outline + positions, width, height, overview = true)
+        val overview = remember(outline, positions, data, choice.bikes) {
+            buildList {
+                addAll(outline)
+                addAll(positions)
+                if (choice.bikes.isNotEmpty()) data?.sections?.forEach {
+                    if (it.kind in choice.bikes) addAll(it.points)
+                }
+            }
+        }
+        val initial = remember(overview, width, height) {
+            Camera.fit(overview, width, height, overview = true)
         }
         // Empty filters retain the camera and context markers. Non-empty results can be framed.
         var camera by remember { mutableStateOf(initial) }
-        LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height) {
+        LaunchedEffect(positions, focus, focusRequest, filtered, muted, width, height, district) {
             val target = pins.firstOrNull { it.mapKey == focus }
             camera = when {
+                district != null -> Camera.fit(district.boundary, width, height)
                 target != null -> Camera(target.world, 15.0)
                 muted -> camera
                 filtered && positions.isNotEmpty() -> Camera.fit(positions, width, height)
@@ -132,17 +148,39 @@ internal fun <T : MapTarget> CityMap(
         }
         val current = camera
         val ordered = remember(pins, outside) { anchorOrder(pins, outside) }
-        val layers = remember(ordered, current.zoom) { mapGroups(pins, outside, current, ordered) }
+        val layers = remember(ordered, current.zoom, choice.markers) {
+            if (choice.markers) mapGroups(pins, outside, current, ordered) else emptyList()
+        }
         val scope = rememberCoroutineScope()
         val taps = remember(pins, width, height) { MapTaps(scope) }
         DisposableEffect(taps) { onDispose { taps.cancel() } }
+        // Hit-test only after the double-tap window. Children (markers and controls)
+        // get first refusal, and the existing gesture handler owns every multi-touch.
+        val identify = if (!choice.active || data == null) Modifier else Modifier.pointerInput(taps, choice, data) {
+            detectTapGestures { at ->
+                val snapshot = camera
+                val point = World(snapshot.center.x + (at.x - size.width / 2.0) / (density * snapshot.worldSize),
+                    snapshot.center.y + (at.y - size.height / 2.0) / (density * snapshot.worldSize))
+                taps.activate {
+                    if (camera != snapshot || settings.choice != choice) return@activate
+                    val bike = data.routeAt(point, choice.bikes, snapshot.worldSize)
+                    val area = if (choice.districts && bike == null) data.districtAt(point) else null
+                    if (bike != null || area != null) tick()
+                    route = bike
+                    if (area != null) settings.choice = choice.copy(selected = area.number)
+                }
+            }
+        }
         Column {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(0.dp))
                 .testTag("map_viewport")
+                .then(identify)
                 .mapGestures(taps, tick) { dx, dy, scale, x, y ->
+                    route = null
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
                 BaseMap(current, width, height, fetchTile, tick)
+                if (choice.active && data != null) MunicipalLayers(data, choice, current, layers.map { it.anchor })
                 MapOverlay(current, outline, fix)
                 for ((cluster, anchor) in layers) {
                     val x = width / 2 + (anchor.x - current.center.x) * current.worldSize
@@ -164,7 +202,22 @@ internal fun <T : MapTarget> CityMap(
                 val center = pins.singleOrNull {
                     it.world == camera.center && camera.zoom >= 14
                 }
-                if (center != null && !muted) {
+                val bike = route
+                if (bike != null || district != null) {
+                    Surface(modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("layer_caption"),
+                        shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp) {
+                        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (bike != null) RouteSample(bike)
+                            Text(bike?.label ?: district?.title.orEmpty(), Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelLarge)
+                            IconButton(onClick = {
+                                tick()
+                                if (bike != null) route = null else settings.choice = choice.copy(selected = null)
+                            }) { Icon(Icons.Rounded.Close, if (bike != null) "Fermer le tracé" else "Tous les districts") }
+                        }
+                    }
+                } else if (choice.markers && center != null && !muted) {
                     Surface(onClick = { open(center) }, modifier = Modifier.align(Alignment.TopCenter)
                         .padding(8.dp), shape = RoundedCornerShape(12.dp), shadowElevation = 2.dp) {
                         Text(center.mapTitle, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -181,9 +234,15 @@ internal fun <T : MapTarget> CityMap(
                 }
                 LocateButton(fix, onFix = {
                     fix = it
+                    route = null
                     if (it != null) camera = it.camera()
                 }, tick = tick)
-                IconButton(onClick = { tick(); camera = initial }, enabled = current != initial) {
+                IconButton(onClick = {
+                    tick()
+                    route = null
+                    settings.choice = choice.copy(selected = null)
+                    camera = initial
+                }, enabled = current != initial || district != null) {
                     Icon(Icons.Rounded.CenterFocusStrong, resetLabel)
                 }
                 IconButton(onClick = { tick(); camera = current.move(0.0, 0.0, 0.5, 0.0, 0.0) },

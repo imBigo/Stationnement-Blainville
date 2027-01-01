@@ -147,7 +147,7 @@ internal fun PlaceMarker(
 }
 
 @Composable
-internal fun PlaceLegend(tick: () -> Unit, dismiss: () -> Unit) {
+internal fun PlaceLegend(tick: () -> Unit, choice: LayerChoice, dismiss: () -> Unit) {
     SlidingSheet("Légende des lieux", "places_legend", tick, dismiss) {
         for (topic in PlaceTopic.entries) {
             LegendRow(topic.label) {
@@ -166,6 +166,6 @@ internal fun PlaceLegend(tick: () -> Unit, dismiss: () -> Unit) {
         LegendRow("Hors filtre", "Sans résultat, les lieux restent visibles en gris.") {
             Icon(Icons.Rounded.Place, null, tint = Color.Gray)
         }
-        MapReferenceRows()
+        MapReferenceRows(choice)
     }
 }

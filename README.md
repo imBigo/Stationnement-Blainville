@@ -1,10 +1,14 @@
 # Blainville Lieux · Essai indépendant
 
-Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Stationnement** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v254` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
+Cette branche contient un APK d’essai distinct de Stationnement Blainville. L’onglet **Stationnement** s’ouvre au démarrage. Le paquet Android se termine par `.lieux.v310` pour permettre la coexistence avec les essais précédents, signés avec d’autres clés. Ses données restent séparées et les alertes de stationnement sont désactivées par défaut. La compilation d’essai utilise une clé de test et ne publie aucune mise à jour.
 
 Depuis **Stationnement**, touche **Historique** pour ouvrir le calendrier ou la liste. L’aperçu montre les sept nuits précédentes lorsqu’au moins une est confirmée. Un tiret indique une nuit sans donnée confirmée. Les notifications Android et Bark affichent le côté autorisé dans le titre, selon la consigne publiée par la Ville. La ligne suivante indique « 🟢 Autorisé » ou « 🟡 Autorisé sauf certaines rues ». Dans ce dernier cas, vérifie les rues exclues.
 
 **Explorer** réunit **Lieux**, **Patinoires** et **Baseball**. La vue Liste ou Carte est commune aux trois sections. Les recherches et les filtres restent propres à chacune.
+
+Dans **Carte → Couches**, affiche les 12 districts, choisis un district ou combine les types de pistes cyclables. Tu peux masquer les repères sans modifier tes filtres. Touche une zone pour la cadrer ou un tracé pour en lire le type. Les lignes rouges en pointillés correspondent aux tronçons classés « Non conviviale » par la Ville.
+
+Les limites et les 178 tronçons proviennent des fichiers KML de la [carte interactive de Blainville](https://blainville.ca/carte-interactive) du 1er janvier 2027. Ils sont intégrés à cette version. Ils ne renseignent pas sur l’ouverture, les travaux ou le déneigement. Pour actualiser les données avant une compilation, lancer `python3 scripts/map_layers.py` à la racine du dépôt et vérifier les changements du réseau.
 
 La liste générale regroupe les lieux par catégorie principale, avec les favoris en haut. « Tout replier » affiche les sections. Dans une fiche, toucher une étiquette sous « Sur place » ajoute ou retire un filtre. Chaque résultat doit répondre à tous les critères choisis. On peut fermer les filtres et les légendes en les faisant glisser vers le bas.
 

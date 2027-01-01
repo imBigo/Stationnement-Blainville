@@ -1,0 +1,3 @@
+• Dans Explorer, ouvre Carte puis Couches pour afficher les 12 districts et les pistes cyclables de Blainville.
+• Choisis un district ou touche sa zone pour le cadrer. Touche une ligne pour en connaître le type.
+• Combine les catégories cyclables ou masque les repères pour mieux voir les tracés. Ces choix suivent les trois sections d’Explorer.
