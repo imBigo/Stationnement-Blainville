@@ -79,8 +79,8 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9.lieux.v316'" "$RUNNER_TEMP/badging"
-          grep -F "application-label:'Lieux 3.1.6'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.aistudio.blainvilleparking.k7m2x9.lieux.v317'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Lieux 3.1.7'" "$RUNNER_TEMP/badging"
           if grep -Eq 'application-debuggable|REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"; then exit 1; fi
           cp "$apk" Blainville-Lieux.apk
           sha256sum Blainville-Lieux.apk

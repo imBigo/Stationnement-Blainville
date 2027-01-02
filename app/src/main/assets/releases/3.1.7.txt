@@ -1,0 +1,3 @@
+• Dans Lieux, la dernière vérification apparaît sous le nombre de résultats en liste et sur la carte.
+• Touche la flèche en haut ou tire la liste vers le bas pour actualiser les lieux et les tracés.
+• Dans Couches, la date concerne les districts et les pistes cyclables.

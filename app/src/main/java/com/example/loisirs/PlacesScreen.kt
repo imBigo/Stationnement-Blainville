@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.rememberAnimationsEnabled
+import java.time.Instant
 
 @Composable
 internal fun PlacesRoute(repository: ExplorerRepository, mapState: MutableState<Boolean>, layers: MapLayerState) {
@@ -53,7 +54,9 @@ internal fun PlacesScreen(
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val tick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    val manual = { if (!loading) { tick(); refresh() } }
+    // The directory can finish before the municipal paths. Keep the refresh action busy until both finish.
+    val refreshing = loading || layers.status?.checkingLayers == true
+    val manual = { if (!refreshing) { tick(); refresh() } }
     var map by mapState
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -129,9 +132,9 @@ internal fun PlacesScreen(
                 Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search,
                     if (searching) "Fermer la recherche" else "Rechercher un lieu")
             }
-            IconButton(onClick = manual, enabled = !loading) {
-                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Rounded.Refresh, "Actualiser les lieux")
+            IconButton(onClick = manual, enabled = !refreshing, modifier = Modifier.testTag("places_refresh")) {
+                if (refreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, "Actualiser les lieux et les tracés")
             }
         }
         if (searching) {
@@ -172,10 +175,11 @@ internal fun PlacesScreen(
                 }
             }
         }
-        if (failed) Text(if (directory == null) "Catalogue indisponible. Réessaie plus tard."
-            else "Actualisation impossible · Liste enregistrée",
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        if (directory == null) return@Column
+        if (directory == null) {
+            if (failed) Text("Catalogue indisponible. Réessaie plus tard.",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            return@Column
+        }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             val subtitle = when {
                 empty && starred && (query.isNotBlank() || filterName != null || services.isNotEmpty()) -> "Aucun favori pour ces filtres."
@@ -185,8 +189,23 @@ internal fun PlacesScreen(
                 filtered -> "${results.size} lieux"
                 else -> "À découvrir · ${places.size} lieux"
             }
-            Text(subtitle, Modifier.weight(1f), color = if (empty) colors.onSurface else colors.primary,
-                style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.weight(1f)) {
+                Text(subtitle, color = if (empty) colors.onSurface else colors.primary,
+                    style = MaterialTheme.typography.titleSmall)
+                val stamp = remember(directory.checked) {
+                    directory.checked.takeIf { it > 0L }?.let { localTime.format(Instant.ofEpochMilli(it)) }
+                }
+                val verification = when {
+                    loading -> "Vérification des lieux…"
+                    failed && stamp == null -> "Vérification impossible · Copie intégrée"
+                    failed -> "En mémoire · $stamp"
+                    stamp == null -> "Copie intégrée"
+                    results.size == 1 -> "Vérifié le $stamp"
+                    else -> "Vérifiés le $stamp"
+                }
+                Text(verification, Modifier.testTag("places_checked"), style = MaterialTheme.typography.bodySmall,
+                    color = if (failed) colors.error else colors.onSurfaceVariant)
+            }
             if (filtered) TextButton(onClick = { tick(); clear() }) { Text("Tout afficher") }
             if (map) LayersButton(layers, tick)
             if (!map && sections.size > 1) TextButton(onClick = {
@@ -231,8 +250,7 @@ internal fun PlacesScreen(
                         if (!folded) rows(section.places)
                     }
                     item {
-                        Text(if (directory.checked > 0) "Lieux vérifiés le " + localTime.format(java.time.Instant.ofEpochMilli(directory.checked))
-                            else "Source · Carte interactive de la Ville de Blainville",
+                        Text("Source · Carte interactive de la Ville de Blainville",
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }

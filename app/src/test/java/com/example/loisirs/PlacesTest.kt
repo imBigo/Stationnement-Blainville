@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h780dp-xxhdpi")
@@ -130,6 +131,56 @@ class PlacesTest {
                 }
             }
         }
+    }
+
+    @Test fun checkTimeIsVisibleInListAndMapAndSeparateFromPaths() {
+        val store = PlacesStore(app, client { page })
+        val placesAt = Instant.parse("2027-01-02T15:37:00Z")
+        val pathsAt = Instant.parse("2027-01-02T11:05:00Z")
+        val directory = Directory(places, placesAt.toEpochMilli())
+        val paths = LayerStore(app, OkHttpClient()).local().copy(checked = pathsAt.toEpochMilli())
+        val state = MapLayerState().apply {
+            data = paths.data
+            status = MapStatus(directory = directory, layers = paths)
+        }
+        var refreshes = 0
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                PlacesScreen(directory, false, false, emptySet(), store,
+                    { refreshes++ }, { null }, layers = state) {}
+            }
+        }
+        val label = "Vérifiés le " + localTime.format(placesAt)
+        rule.onNodeWithTag("places_checked").assertTextEquals(label).assertIsDisplayed()
+        rule.onNodeWithTag("places_refresh").performClick()
+        rule.onNodeWithText("Carte").performClick()
+        rule.onNodeWithTag("places_checked").assertTextEquals(label).assertIsDisplayed()
+        rule.onNodeWithTag("places_refresh").performClick()
+        rule.runOnIdle {
+            assertEquals(2, refreshes)
+            state.status = state.status!!.copy(checkingLayers = true)
+        }
+        rule.onNodeWithTag("places_refresh").assertIsNotEnabled()
+        rule.onNodeWithTag("places_checked").assertTextEquals(label)
+        rule.runOnIdle { state.status = state.status!!.copy(checkingLayers = false) }
+        rule.onNodeWithTag("map_layers").performClick()
+        rule.onNodeWithTag("paths_checked").performScrollTo().assertIsDisplayed()
+            .assertTextEquals("Vérifiés le " + localTime.format(pathsAt))
+        rule.onNodeWithText("Lieux · " + localTime.format(placesAt)).assertDoesNotExist()
+    }
+
+    @Test fun offlinePlacesKeepLastVerifiedTimeAndNeverInventOne() {
+        val store = PlacesStore(app, client { page })
+        val checked = Instant.parse("2027-01-02T15:37:00Z")
+        val current = mutableStateOf(Directory(places))
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.LIGHT) {
+                PlacesScreen(current.value, false, true, emptySet(), store, {}, { null }) {}
+            }
+        }
+        rule.onNodeWithTag("places_checked").assertTextContains("Copie intégrée", substring = true)
+        rule.runOnIdle { current.value = current.value.copy(checked = checked.toEpochMilli()) }
+        rule.onNodeWithTag("places_checked").assertTextEquals("En mémoire · " + localTime.format(checked))
     }
 
     @Test fun hideMarkersOnTheBaseMapAndBringThemBackWithoutOpeningLayers() {

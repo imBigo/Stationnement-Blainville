@@ -195,22 +195,21 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                 HorizontalDivider(Modifier.padding(top = 12.dp))
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val busy = status.loading || status.checkingLayers
-                    fun stamp(time: Long?) = if (time == null || time == 0L) "Copie intégrée"
-                        else localTime.format(Instant.ofEpochMilli(time))
+                    val checked = status.layers?.checked ?: 0L
+                    val stamp = if (checked == 0L) "Copie intégrée" else localTime.format(Instant.ofEpochMilli(checked))
                     Column(Modifier.weight(1f)) {
+                        Text("Districts et pistes cyclables", style = MaterialTheme.typography.labelLarge)
                         Text(when {
-                            busy -> "Vérification en cours…"
-                            status.layersFailed || status.placesFailed -> "Données en mémoire"
-                            else -> "Dernière vérification"
-                        }, style = MaterialTheme.typography.labelLarge)
-                        Text("Lieux · " + stamp(status.directory?.checked), style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant)
-                        Text("Tracés · " + stamp(status.layers?.checked), style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant)
+                            status.checkingLayers -> "Vérification des tracés…"
+                            status.layersFailed -> "En mémoire · $stamp"
+                            checked == 0L -> stamp
+                            else -> "Vérifiés le $stamp"
+                        }, Modifier.testTag("paths_checked"), style = MaterialTheme.typography.bodySmall,
+                            color = if (status.layersFailed) colors.error else colors.onSurfaceVariant)
                     }
                     TextButton(onClick = { tick(); state.checkNow() }, enabled = !busy,
                         modifier = Modifier.testTag("layers_check")) {
-                        Text(if (status.layersFailed || status.placesFailed) "Réessayer" else "Vérifier")
+                        Text(if (status.layersFailed) "Réessayer" else "Vérifier")
                     }
                 }
             }
