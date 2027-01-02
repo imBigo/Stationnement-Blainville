@@ -31,7 +31,7 @@ import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 
 @Composable
-internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>) {
+internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>, layers: MapLayerState) {
     val context = LocalContext.current.applicationContext
     val store = remember(context, client) { PlacesStore(context, client) }
     var stars by remember { mutableStateOf(store.favorites) }
@@ -56,7 +56,7 @@ internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>) 
         loading = false
     }
     PlacesScreen(directory, loading, failed, stars, store, { refresh++ },
-        { MapTiles.fetch(context, it) }, mapState) { key ->
+        { MapTiles.fetch(context, it) }, mapState, layers) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars
     }
@@ -67,7 +67,8 @@ internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>) 
 internal fun PlacesScreen(
     directory: Directory?, loading: Boolean, failed: Boolean, stars: Set<String>, store: PlacesStore,
     refresh: () -> Unit, tile: suspend (Tile) -> ImageBitmap?,
-    mapState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) }, toggle: (String) -> Unit,
+    mapState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
+    layers: MapLayerState = rememberMapLayers(), toggle: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -208,6 +209,7 @@ internal fun PlacesScreen(
             Text(subtitle, Modifier.weight(1f), color = if (empty) colors.onSurface else colors.primary,
                 style = MaterialTheme.typography.titleSmall)
             if (filtered) TextButton(onClick = { tick(); clear() }) { Text("Tout afficher") }
+            if (map) LayersButton(layers, tick)
             if (!map && sections.size > 1) TextButton(onClick = {
                 tick()
                 list.requestScrollToItem(0)
@@ -216,7 +218,7 @@ internal fun PlacesScreen(
         }
         if (map) {
             CityMap(results.ifEmpty { places }, focus, request, tile, tick, ::open,
-                empty, filtered, "Recentrer sur Blainville") { modifier, pins, click ->
+                empty, filtered, "Recentrer sur Blainville", layers) { modifier, pins, click ->
                 PlaceMarker(modifier, pins, stars, empty, click)
             }
         } else {
@@ -257,7 +259,7 @@ internal fun PlacesScreen(
             }
         }
     }
-    if (legend) PlaceLegend(tick) { legend = false }
+    if (legend) PlaceLegend(tick, layers.choice) { legend = false }
     if (selecting) {
         val candidates = remember(places, query, starred, stars) {
             places.matchingPlaces(query, null, emptySet(), starred, stars)
@@ -275,6 +277,7 @@ internal fun PlacesScreen(
             services = services, toggle = ::toggleService,
             showMap = {
                 if (place !in results) clear()
+                layers.revealMarker()
                 map = true
                 focus = place.mapKey
                 request++

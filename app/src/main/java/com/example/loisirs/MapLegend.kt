@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -24,7 +25,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.openExternalUrl
 
 @Composable
-internal fun MapLegend(tick: () -> Unit, dismiss: () -> Unit) {
+internal fun MapLegend(tick: () -> Unit, choice: LayerChoice, dismiss: () -> Unit) {
     SlidingSheet("Légende de la carte", "recreation_legend", tick, dismiss) {
         SectionTitle("État des parcs")
         LegendRow("Ouvert", "Au moins une surface est ouverte.") {
@@ -53,12 +54,21 @@ internal fun MapLegend(tick: () -> Unit, dismiss: () -> Unit) {
         LegendRow("Hors filtre", "Sans résultat, les repères restent visibles en gris.") {
             MarkerBadge(ClusterStatus(Condition.CLOSED, 0, 1), muted = true)
         }
-        MapReferenceRows()
+        MapReferenceRows(choice)
     }
 }
 
 @Composable
-internal fun MapReferenceRows() {
+internal fun MapReferenceRows(choice: LayerChoice) {
+    LegendRow("Couches", "Touche un district pour l’ajouter. Pour le retirer, décoche-le dans « Couches ». Touche une piste pour en voir le type.") {
+        Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary)
+    }
+    if (choice.districts) LegendRow("Districts", "Le numéro correspond au district de la Ville.") {
+        Text("D1", style = MaterialTheme.typography.labelLarge)
+    }
+    for (kind in CycleKind.entries) if (kind in choice.bikes) {
+        LegendRow(kind.label) { RouteSample(kind) }
+    }
     LegendRow("Zoom", "Touche deux fois pour agrandir ou une fois avec deux doigts pour réduire. Au deuxième toucher, garde le doigt sur la carte et glisse pour ajuster le zoom.") {
         Icon(Icons.Rounded.ZoomIn, null, tint = MaterialTheme.colorScheme.primary)
     }
@@ -102,6 +112,10 @@ internal fun MapCredits(dismiss: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium)
         CreditLink("© contributeurs OpenStreetMap", "https://www.openstreetmap.org/copyright")
 
+        SectionTitle("Districts et pistes cyclables", divider = true)
+        Text("Tracés de la Ville de Blainville intégrés le 1er janvier 2027. La carte ne précise pas l’état des pistes.",
+            style = MaterialTheme.typography.bodyMedium)
+        CreditLink("Carte interactive de la Ville", "https://blainville.ca/carte-interactive")
         SectionTitle("Limite de Blainville", divider = true)
         Text("Adapté de Statistique Canada, Fichier des limites des subdivisions de recensement, 2025.",
             style = MaterialTheme.typography.bodyMedium)

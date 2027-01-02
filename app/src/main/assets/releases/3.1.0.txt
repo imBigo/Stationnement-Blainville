@@ -1,0 +1,7 @@
+Dans Explorer, ouvrez Carte puis Couches pour découvrir les districts et les pistes cyclables de Blainville.
+
+• Sélectionnez plusieurs des 12 districts et touchez « Voir la carte » pour les cadrer ensemble. Touchez un district sur la carte pour l’ajouter. Pour le retirer, décochez-le dans Couches.
+• Combinez les six catégories de pistes cyclables. Touchez un tracé pour connaître son type.
+• Masquez ou réaffichez les repères indépendamment des autres couches. Une coche indique les options activées.
+• La carte réutilise les tracés pendant les déplacements et ajuste leur niveau de détail au zoom pour gagner en fluidité.
+• Les alertes de stationnement Android et iPhone indiquent le côté autorisé et les heures sans énumérer les chiffres des adresses.

@@ -33,7 +33,7 @@ internal val Facility.point: ParkPoint?
 internal data class World(val x: Double, val y: Double)
 
 internal data class Camera(val center: World, val zoom: Double) {
-    val worldSize get() = 256.0 * 2.0.pow(zoom)
+    val worldSize = 256.0 * 2.0.pow(zoom)
 
     fun move(dx: Double, dy: Double, scale: Double, focusX: Double, focusY: Double): Camera {
         val nextZoom = (zoom + log2(scale)).coerceIn(10.0, 17.0)

@@ -33,9 +33,10 @@ private enum class Section(val title: String, val icon: ImageVector, val sport: 
 
 @Composable
 internal fun ExplorerRoute(client: OkHttpClient) {
+    val layers = rememberMapLayers()
     ExplorerScreen(
-        places = { map -> PlacesRoute(client, map) },
-        recreation = { sport, map -> RecreationRoute(client, sport, map) },
+        places = { map -> PlacesRoute(client, map, layers) },
+        recreation = { sport, map -> RecreationRoute(client, sport, map, layers) },
     )
 }
 

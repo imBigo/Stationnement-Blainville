@@ -62,7 +62,7 @@ internal data class Board(
 )
 
 @Composable
-internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: MutableState<Boolean>) {
+internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: MutableState<Boolean>, layers: MapLayerState) {
     val context = LocalContext.current.applicationContext
     val store = remember(context, client) { FacilityStore(context, client) }
     var stars by remember { mutableStateOf(store.favorites) }
@@ -94,7 +94,7 @@ internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: Mutab
         }
     }
     RecreationScreen(sport, board, stars, { updateClock(); refresh++ }, mapState = mapState,
-        now = now, fetchTile = { MapTiles.fetch(context, it) }) { key ->
+        now = now, layers = layers, fetchTile = { MapTiles.fetch(context, it) }) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars
     }
@@ -107,6 +107,7 @@ internal fun RecreationScreen(
     refresh: () -> Unit,
     now: LocalDateTime, fetchTile: suspend (Tile) -> ImageBitmap? = { null },
     mapState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
+    layers: MapLayerState = rememberMapLayers(),
     toggle: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -225,7 +226,7 @@ internal fun RecreationScreen(
             if (map) {
                 var legend by remember { mutableStateOf(false) }
                 MapLegendButton { tick(); legend = true }
-                if (legend) MapLegend(tick) { legend = false }
+                if (legend) MapLegend(tick, layers.choice) { legend = false }
             }
         }
         val source: @Composable () -> Unit = {
@@ -258,22 +259,28 @@ internal fun RecreationScreen(
             }
         }
         if (map) {
-            if (empty && !board.failed) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_empty"),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(emptyMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurface)
-                    TextButton(onClick = ::reset) { Text("Tout afficher") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    if (empty && !board.failed) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_empty"),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(emptyMessage, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurface)
+                            TextButton(onClick = ::reset) { Text("Tout afficher") }
+                        }
+                    } else {
+                        source()
+                        if (empty) {
+                            TextButton(onClick = ::reset) { Text("$emptyMessage Tout afficher") }
+                        }
+                    }
                 }
-            } else {
-                source()
-                if (empty) {
-                    TextButton(onClick = ::reset) { Text("$emptyMessage Tout afficher") }
-                }
+                LayersButton(layers, tick)
             }
             val mapped = if (empty) report?.byPark("", false, false, stars).orEmpty() else groups
             ParkMap(mapped, stars, focus, focusRequest, fetchTile, tick, ::select,
-                muted = empty, filtered = !empty && (openOnly || favoritesOnly || query.isNotBlank()))
+                layers = layers, muted = empty, filtered = !empty && (openOnly || favoritesOnly || query.isNotBlank()))
         } else {
             PullToRefreshBox(
                 isRefreshing = board.loading && board.snapshot != null,
@@ -309,7 +316,7 @@ internal fun RecreationScreen(
         // The filters narrow the results, never the contents of a park sheet.
         ParkDetails(report.facilities.filter { it.parkKey == item.parkKey }, item, board,
             now.toLocalDate(), item.parkKey in stars, tick, { star(item.parkKey) },
-            showMap = { focus = item.parkKey; focusRequest++; map = true; details = null },
+            showMap = { layers.revealMarker(); focus = item.parkKey; focusRequest++; map = true; details = null },
             dismiss = { details = null })
     }
 }
@@ -318,7 +325,7 @@ internal fun RecreationScreen(
 internal fun MapLegendButton(open: () -> Unit) {
     TextButton(onClick = open, modifier = Modifier.testTag("map_legend"),
         contentPadding = PaddingValues(horizontal = 6.dp)) {
-        Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
+        Icon(Icons.Rounded.Info, null, Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text("Légende")
     }

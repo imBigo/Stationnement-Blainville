@@ -2,7 +2,7 @@
 
 Repères Blainville vous indique où stationner la nuit et vous aide à trouver un parc, une activité ou un service à Blainville. Cette application Android gratuite fonctionne sans compte et sans publicité.
 
-**Vous avez déjà Stationnement Blainville ?** La version 3.0.0 change de nom et adopte une boussole comme icône. Installez la [mise à jour](https://github.com/imBigo/Stationnement-Blainville/releases/latest) sans désinstaller l’application pour conserver vos réglages, votre historique et vos favoris. Le fichier garde le nom `Stationnement-Blainville.apk` pour les mises à jour intégrées.
+**Vous avez déjà Stationnement Blainville ?** Depuis la version 3.0.0, l’application s’appelle Repères Blainville et son icône est une boussole. Installez la [mise à jour](https://github.com/imBigo/Stationnement-Blainville/releases/latest) sans désinstaller l’application pour conserver vos réglages, votre historique et vos favoris. Le fichier garde le nom `Stationnement-Blainville.apk` pour les mises à jour intégrées.
 
 > **Avis important :** Cette application est un projet indépendant et **non officiel**, sans affiliation avec la Ville de Blainville. Les renseignements publiés sur le [site officiel de la Ville de Blainville](https://blainville.ca/services/environnement-et-voirie/stationnement-nuit) ainsi que la signalisation sur rue ont toujours préséance.
 
@@ -43,13 +43,23 @@ Passez de **Lieux** à **Patinoires** ou **Baseball** sans perdre la vue choisie
 - **Fermé** reprend une fermeture municipale. **Hors horaire** indique qu’une installation annoncée ouverte se trouve en dehors des heures publiées. **À vérifier** indique un état incertain. Confirmez les conditions dans la fiche officielle avant de vous déplacer.
 - La date **Ville** vient du bulletin municipal. **Consulté** indique la dernière récupération sur ce téléphone. Tirez la liste vers le bas pour l’actualiser. Si le réseau est indisponible, la dernière copie valide peut rester en mémoire. Explorer ne déclenche aucune alerte.
 
+### Couches de la carte
+
+Dans **Explorer → Carte → Couches**, choisissez les éléments à afficher. Vos choix s’appliquent aux trois sections d’Explorer.
+
+- **Districts** — Cochez un ou plusieurs districts, puis touchez **Voir la carte** pour les cadrer ensemble. Sur la carte, touchez un district pour l’ajouter à la sélection. Pour le retirer, décochez-le dans **Couches**. **Tous les districts** réaffiche les 12 zones.
+- **Pistes cyclables** — Combinez les six catégories ou choisissez **Tout cocher**. Touchez un tracé pour connaître son type. Les pointillés rouges indiquent les tronçons classés « Non conviviale » par la Ville.
+- **Repères** — Masquez ou réaffichez les lieux et les installations sans changer la sélection des districts ou des pistes.
+
+Les limites des districts et les 178 tronçons cyclables proviennent des fichiers KML de la [carte interactive de Blainville](https://blainville.ca/carte-interactive) du 1er janvier 2027. Ces données sont intégrées à l’application. Elles ne renseignent pas sur les fermetures, les travaux ou le déneigement. Pour actualiser les données avant une compilation, lancez `python3 scripts/map_layers.py` à la racine du dépôt et vérifiez les changements.
+
 ### Carte et confidentialité
 
 Touchez deux fois pour agrandir la carte ou une fois avec deux doigts pour réduire le zoom. Pour zoomer à une main, gardez le doigt posé au deuxième toucher et glissez vers le bas pour agrandir ou vers le haut pour réduire. Les repères proches se regroupent quand vous dézoomez.
 
 **Ma position** est facultative. L’application demande une position approximative ou précise uniquement après un appui sur ce bouton. Le point disparaît après deux minutes ou en quittant la carte. L’application ne conserve aucun historique de position et ne suit pas vos déplacements en arrière-plan.
 
-La carte charge les images de la zone visible auprès de [© contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright). Ces requêtes indiquent la zone consultée au fournisseur. Les favoris sont propres à l’application installée. Les essais **Blainville Loisirs** et **Lieux 2.5.4** sont des applications distinctes. Leurs données ne sont pas transférées.
+La carte charge les images de la zone visible auprès de [© contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright). Ces requêtes indiquent la zone consultée au fournisseur. Les favoris sont propres à l’application installée. Les essais **Blainville Loisirs** et **Lieux** sont des applications distinctes. Leurs données ne sont pas transférées.
 
 Les repères proviennent des [points d’intérêt de la Ville](https://blainville.ca/api/v1/pois). Le contour de Blainville est indicatif. Adapté de Statistique Canada, [Fichier des limites des subdivisions de recensement](https://geo.statcan.gc.ca/geo_wa/rest/services/2025/lcsd000a25s_e/MapServer/0), 2025. Cela ne constitue pas une approbation de ce produit par Statistique Canada.
 

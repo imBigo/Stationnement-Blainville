@@ -43,6 +43,7 @@ internal class MapTaps(private val scope: CoroutineScope) {
 // wins over the marker's click. Distances passed to the camera are in dp.
 internal fun Modifier.mapGestures(
     taps: MapTaps, tick: () -> Unit,
+    onBackgroundTap: (Double, Double) -> Unit,
     transform: (Double, Double, Double, Double, Double) -> Unit,
 ) = pointerInput(taps) {
     val slop = viewConfiguration.touchSlop
@@ -106,6 +107,13 @@ internal fun Modifier.mapGestures(
                             previous = up.position
                             lastUp = up.uptimeMillis
                             taps.timeout = timeout
+                            // Let markers and controls finish their own tap first. A second
+                            // recognizer on the viewport would also compete with pinch gestures.
+                            val final = awaitPointerEvent(PointerEventPass.Final)
+                            if (final.changes.none { it.isConsumed }) {
+                                onBackgroundTap((up.position.x - size.width / 2f) / pixels,
+                                    (up.position.y - size.height / 2f) / pixels)
+                            }
                         }
                     }
                 }

@@ -282,7 +282,6 @@ class ParkingNotificationManager(private val context: Context) {
                     // The official side always wins, even when it differs from the date's parity.
                     val side = if (status.isEvenSide) "PAIR" else "IMPAIR"
                     val addresses = if (status.isEvenSide) "Adresses paires seulement" else "Adresses impaires seulement"
-                    val endings = if (status.isEvenSide) "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
                     val partial = status.isPartiallyAuthorized
                     val statusLine = if (partial) "🟡 Autorisé sauf certaines rues" else "🟢 Autorisé"
                     NotificationContent(
@@ -290,7 +289,7 @@ class ParkingNotificationManager(private val context: Context) {
                         shortBody = statusLine,
                         bigTextBody = buildString {
                             appendLine(statusLine)
-                            appendLine("$addresses · Finissant par $endings.")
+                            appendLine(addresses)
                             append("Nuit $range · De minuit à 7 h")
                         },
                         actionLabel = if (partial) "Voir les restrictions" else "Site officiel",

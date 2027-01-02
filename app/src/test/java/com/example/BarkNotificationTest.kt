@@ -285,7 +285,7 @@ class BarkNotificationTest {
                 override suspend fun sendPush(request: BarkPushRequest): BarkApiResult {
                     sentKeys.add(request.deviceKey)
                     assertEquals("Côté PAIR", request.title)
-                    assertEquals("🟡 Autorisé sauf certaines rues", request.body.lineSequence().first())
+                    assertEquals("🟡 Autorisé sauf certaines rues\nAdresses paires seulement\nNuit du 23 au 24 décembre · De minuit à 7 h", request.body)
                     return BarkApiResult.Accepted(200, "success", 3000L)
                 }
             },
@@ -331,8 +331,8 @@ class BarkNotificationTest {
         // Atomic Room slot claim MUST ensure at most ONE HTTP push was ever sent!
         assertEquals(1, sentRequests.size)
         assertEquals("Côté IMPAIR", sentRequests.single().title)
-        assertEquals("🟢 Autorisé", sentRequests.single().body.lineSequence().first())
-        assertTrue(sentRequests.single().body.contains("1, 3, 5, 7 ou 9"))
+        assertEquals("🟢 Autorisé\nAdresses impaires seulement\nNuit du 22 au 23 décembre · De minuit à 7 h",
+            sentRequests.single().body)
         val persistedRecords = repository.getDeliveryRecordsForRecipientAndDate(recipient.localUuid, targetDec23)
         assertEquals(1, persistedRecords.size)
         assertEquals(BarkSubmissionResult.ACCEPTED_BY_API.name, persistedRecords.first().submissionResult)

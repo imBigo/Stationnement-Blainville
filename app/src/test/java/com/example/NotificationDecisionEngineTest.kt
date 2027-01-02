@@ -134,7 +134,7 @@ class NotificationDecisionEngineTest {
         )) {
             val day = if (side == "PAIR") dec23 else dec23.minusDays(1)
             val update = ParkingNotificationManager.buildContent(day, status, isUpdate = true)
-            val endings = if (side == "PAIR") "0, 2, 4, 6 ou 8" else "1, 3, 5, 7 ou 9"
+            val addresses = if (side == "PAIR") "Adresses paires seulement" else "Adresses impaires seulement"
             val expectedStatus = if (status.isPartiallyAuthorized) "🟡 Autorisé sauf certaines rues" else "🟢 Autorisé"
             val regular = ParkingNotificationManager.buildContent(day, status)
             val test = ParkingNotificationManager.buildContent(day, status, isTest = true)
@@ -143,9 +143,11 @@ class NotificationDecisionEngineTest {
             assertEquals("[Test] Côté $side", test.title)
             for (alert in listOf(regular, update, test)) {
                 assertEquals(expectedStatus, alert.shortBody)
-                assertEquals(expectedStatus, alert.bigTextBody.lineSequence().first())
-                assertTrue(alert.bigTextBody.contains(endings))
-                assertTrue(alert.bigTextBody.contains("De minuit à 7 h"))
+                val lines = alert.bigTextBody.lines()
+                assertEquals(3, lines.size)
+                assertEquals(expectedStatus, lines[0])
+                assertEquals(addresses, lines[1])
+                assertTrue(lines[2].endsWith("De minuit à 7 h"))
             }
         }
     }
