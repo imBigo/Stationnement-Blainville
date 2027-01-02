@@ -218,7 +218,13 @@ class RecreationUiTest {
         checkMarkerZoom(withLayers = true)
     }
 
-    private fun checkMarkerZoom(withLayers: Boolean) {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [35], qualifiers = "w360dp-h780dp-xxhdpi")
+    @Test fun fastPinchWithDistrictsAndAllRoutesKeepsMarkersAndReusesTiles() {
+        checkMarkerZoom(withLayers = true, allLayers = true)
+    }
+
+    private fun checkMarkerZoom(withLayers: Boolean, allLayers: Boolean = false) {
         val board = Board(Snapshot(FacilityParser.parse(Sport.ICE, sample), 1L), loading = false)
         val fetched = mutableListOf<Tile>()
         val image = testTile()
@@ -238,7 +244,12 @@ class RecreationUiTest {
         rule.onNodeWithText("Carte").performClick()
         if (withLayers) {
             rule.onNodeWithTag("map_layers").performClick()
-            rule.onNodeWithTag("cycle_98").performScrollTo().performClick()
+            if (allLayers) {
+                rule.onNodeWithTag("districts_switch").performClick()
+                rule.onNodeWithTag("cycles_all").performScrollTo().performClick()
+            } else {
+                rule.onNodeWithTag("cycle_98").performScrollTo().performClick()
+            }
             rule.onNodeWithTag("layers_apply").assertIsEnabled().performClick()
             rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
         }

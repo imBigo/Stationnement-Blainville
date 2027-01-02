@@ -72,6 +72,101 @@ class CityLayersTest {
         rule.onNodeWithText("Réinitialiser").assertIsNotEnabled()
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun allLayersUseSimplifiedPathsAndReuseThePaddedViewport() {
+        val kinds = CycleKind.entries.toSet()
+        val view = LayerViewport(data.geometry, true, kinds)
+        val points = data.sections.flatMap { it.points } + data.districts.flatMap { it.boundary }
+        val fit = Camera.fit(points, 360.0, 420.0, overview = true)
+        val overview = view.paths(fit, 360.0, 420.0)
+        assertEquals(12, overview.districts.size)
+        assertEquals(kinds, overview.bikes.map { it.first }.toSet())
+        assertTrue(overview.bikes.all { !it.second.isEmpty })
+        assertTrue(overview.vertices < points.size / 2)
+        val street = Camera(parkPoints.getValue("chante-bois").project(), 17.0)
+        val detail = view.paths(street, 360.0, 420.0)
+        assertTrue(detail.districts.any { it.first.number == 6 })
+        assertTrue(detail.vertices in 1 until points.size / 2)
+        for (delta in 1..80) {
+            val moved = street.move(delta.toDouble(), 0.0, 1.0, 0.0, 0.0)
+            assertSame(detail, view.paths(moved, 360.0, 420.0))
+        }
+        val distant = Camera(parkPoints.getValue("fontainebleau").project(), 17.0)
+        val moved = view.paths(distant, 360.0, 420.0)
+        assertNotSame(detail, moved)
+        assertTrue(moved.districts.any { it.first.number == 1 })
+        assertEquals(overview.vertices, view.paths(fit, 360.0, 420.0).vertices)
+        println("Municipal Geometry • original=${points.size} overview=${overview.vertices} street=${detail.vertices}")
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun everySectionCanStillBeDrawnAtStreetLevelWithOnlyItsLayerEnabled() {
+        for (kind in CycleKind.entries) {
+            val view = LayerViewport(data.geometry, false, setOf(kind))
+            for (line in data.sections.filter { it.kind == kind }) {
+                for (point in listOf(line.points.first(), line.points[line.points.size / 2], line.points.last())) {
+                    val visible = view.paths(Camera(point, 17.0), 320.0, 350.0)
+                    assertEquals(kind, visible.bikes.single().first)
+                    assertFalse(visible.bikes.single().second.isEmpty)
+                    assertTrue(visible.districts.isEmpty())
+                }
+            }
+        }
+    }
+
+    @Test fun simplifiedRoutesStayWithinAQuarterDpAndKeepTheirEnds() {
+        for (zoom in listOf(12, 14, 16)) {
+            val tolerance = 0.25 / (256 shl zoom)
+            for (source in data.sections) {
+                val shape = simplifyLine(source.points, tolerance)
+                assertSame(source.points.first(), shape.first())
+                assertSame(source.points.last(), shape.last())
+                // Check each original point against its corresponding simplified segment.
+                var index = 0
+                for (end in shape.drop(1)) {
+                    val edge = CycleSection(source.kind, listOf(source.points[index], end))
+                    while (source.points[index] !== end) {
+                        assertTrue(edge.distanceTo(source.points[index++], tolerance) <= tolerance + 1e-12)
+                    }
+                }
+                assertEquals(source.points.lastIndex, index)
+            }
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun fullCatalogueWithAllLayersHandlesZoomPanAndReset() {
+        val all = LayerChoice(districts = true, bikes = CycleKind.entries.toSet())
+        val layers = MapLayerState(all).also { it.data = data }
+        val places = app.assets.open("lieux.json").bufferedReader().use { PlacesParser.parse(it.readText()) }
+        assertEquals(103, places.size)
+        var opened = 0
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                CityMap(places, null, 0, { null }, {}, { opened++ }, false, false, "Recentrer", layers) { mod, pins, click ->
+                    PlaceMarker(mod, pins, emptySet(), false, click)
+                }
+            }
+        }
+        val map = rule.onNodeWithTag("map_viewport")
+        val reset = rule.onNodeWithContentDescription("Recentrer")
+        val zoom = rule.onNodeWithContentDescription("Agrandir la carte")
+        reset.assertIsNotEnabled()
+        repeat(6) {
+            zoom.performClick()
+            rule.onNodeWithTag("municipal_layers").assertIsDisplayed()
+        }
+        zoom.assertIsNotEnabled()
+        map.performTouchInput { swipe(center, center + Offset(width * 0.3f, height * 0.15f), 240) }
+        reset.assertIsEnabled().performClick()
+        reset.assertIsNotEnabled()
+        rule.onNodeWithTag("map_markers").assertIsOn()
+        rule.runOnIdle {
+            assertEquals(0, opened)
+            assertEquals(all, layers.choice)
+        }
+    }
+
     @Test fun allDistrictsAreClosedAndTheirNumbersAreInside() {
         assertEquals((1..12).toList(), data.districts.map { it.number })
         for (d in data.districts) {

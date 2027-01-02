@@ -25,14 +25,12 @@ private val districtColors = listOf(
 )
 
 internal data class CycleSection(val kind: CycleKind, val points: List<World>) {
-    private val left = points.minOf { it.x }
-    private val top = points.minOf { it.y }
-    private val right = points.maxOf { it.x }
-    private val bottom = points.maxOf { it.y }
+    val bounds = WorldBounds(points)
 
     // Distances in projected map units, so hit tolerance follows the zoom.
     fun distanceTo(p: World, limit: Double): Double {
-        if (p.x < left - limit || p.x > right + limit || p.y < top - limit || p.y > bottom + limit)
+        if (p.x < bounds.min.x - limit || p.x > bounds.max.x + limit ||
+            p.y < bounds.min.y - limit || p.y > bounds.max.y + limit)
             return Double.POSITIVE_INFINITY
         var best = Double.POSITIVE_INFINITY
         for (i in 1 until points.size) {
@@ -50,6 +48,8 @@ internal data class CycleSection(val kind: CycleKind, val points: List<World>) {
 }
 
 internal class CityLayers(val districts: List<District>, val sections: List<CycleSection>) {
+    val geometry = LayerGeometry(districts, sections)
+
     fun districtAt(point: World) = districts.firstOrNull { point.inside(it.boundary) }
 
     fun routeAt(point: World, kinds: Set<CycleKind>, zoomScale: Double): CycleKind? {

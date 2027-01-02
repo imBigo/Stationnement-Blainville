@@ -132,7 +132,10 @@ internal fun <T : MapTarget> CityMap(
                 addAll(outline)
                 addAll(positions)
                 if (choice.bikes.isNotEmpty()) data?.sections?.forEach {
-                    if (it.kind in choice.bikes) addAll(it.points)
+                    if (it.kind in choice.bikes) {
+                        add(it.bounds.min)
+                        add(it.bounds.max)
+                    }
                 }
             }
         }
@@ -163,6 +166,7 @@ internal fun <T : MapTarget> CityMap(
         val layers = remember(ordered, current.zoom, choice.markers) {
             if (choice.markers) mapGroups(pins, outside, current, ordered) else emptyList()
         }
+        val anchors = remember(layers) { layers.map { it.anchor } }
         val scope = rememberCoroutineScope()
         val taps = remember(pins, width, height) { MapTaps(scope) }
         DisposableEffect(taps) { onDispose { taps.cancel() } }
@@ -192,22 +196,38 @@ internal fun <T : MapTarget> CityMap(
                     camera = camera.move(dx, dy, scale, x, y)
                 }) {
                 BaseMap(current, width, height, fetchTile, tick, choice.customized)
-                if (choice.hasOverlays && data != null) MunicipalLayers(data, displayChoice, current, layers.map { it.anchor })
+                if (choice.hasOverlays && data != null) MunicipalLayers(data, displayChoice, current, anchors)
                 MapOverlay(current, outline, fix)
                 for ((cluster, anchor) in layers) {
                     val x = width / 2 + (anchor.x - current.center.x) * current.worldSize
                     val y = height / 2 + (anchor.y - current.center.y) * current.worldSize
                     if (x !in -26.0..width + 26 || y !in -26.0..height + 26) continue
-                    marker(Modifier.offset { IntOffset(((x - 26) * density).roundToInt(),
-                        ((y - 26) * density).roundToInt()) }, cluster) {
-                        taps.activate {
-                            if (camera != current) return@activate
-                            if (cluster.size > 1) {
-                                tick()
-                                if (current.zoom >= 17.0 || cluster.all { it.world == anchor }) nearby = cluster
-                                else camera = Camera(cluster.midpoint(), min(17.0, current.zoom + 1.5))
-                            } else open(cluster.first())
+                    // Retain the badge and hit target as the viewport moves. Read the exact
+                    // position during placement instead of rebuilding its contents on each frame.
+                    key(cluster.first().mapKey) {
+                        val group = remember(cluster) { cluster }
+                        val offset = remember(anchor, width, height) {
+                            Modifier.offset {
+                                val view = camera
+                                val left = width / 2 - 26 + (anchor.x - view.center.x) * view.worldSize
+                                val top = height / 2 - 26 + (anchor.y - view.center.y) * view.worldSize
+                                IntOffset((left * density).roundToInt(), (top * density).roundToInt())
+                            }
                         }
+                        val action: () -> Unit = remember(taps, group, anchor, tick, open) {
+                            {
+                                val snapshot = camera
+                                taps.activate {
+                                    if (camera != snapshot) return@activate
+                                    if (group.size > 1) {
+                                        tick()
+                                        if (snapshot.zoom >= 17.0 || group.all { it.world == anchor }) nearby = group
+                                        else camera = Camera(group.midpoint(), min(17.0, snapshot.zoom + 1.5))
+                                    } else open(group.first())
+                                }
+                            }
+                        }
+                        marker(offset, group, action)
                     }
                 }
                 fix?.let { PositionDot(current, it) }
@@ -228,9 +248,9 @@ internal fun <T : MapTarget> CityMap(
                         }
                     }
                 }
-                val center = pins.singleOrNull {
-                    it.world == camera.center && camera.zoom >= 14
-                }
+                val center = if (choice.markers && current.zoom >= 14) {
+                    pins.singleOrNull { it.world == current.center }
+                } else null
                 val bike = route
                 if (bike != null || selection.isNotEmpty()) {
                     Surface(modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).testTag("layer_caption"),
@@ -311,9 +331,12 @@ private fun BoxScope.BaseMap(camera: Camera, width: Double, height: Double,
         }
     }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val drawTiles by remember(wanted, buffer) {
+        derivedStateOf { tileLayers(wanted, buffer.images.keys) }
+    }
     Canvas(Modifier.matchParentSize()) {
         val world = camera.worldSize * density
-        for (tile in tileLayers(wanted, buffer.images.keys)) {
+        for (tile in drawTiles) {
             val image = buffer.images[tile] ?: continue
             val tileSize = world / (1 shl tile.zoom)
             val left = size.width / 2 + tile.x * tileSize - camera.center.x * world

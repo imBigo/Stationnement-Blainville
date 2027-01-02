@@ -1,0 +1,2 @@
+• La carte adapte le détail des pistes et des districts au zoom et réutilise les tracés pendant les déplacements.
+• Les repères restent interactifs quand toutes les couches sont affichées.
