@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import okhttp3.OkHttpClient
 
 private enum class Section(val title: String, val icon: ImageVector, val sport: Sport?) {
     PLACES("Lieux", Icons.Rounded.Place, null),
@@ -32,11 +31,11 @@ private enum class Section(val title: String, val icon: ImageVector, val sport: 
 }
 
 @Composable
-internal fun ExplorerRoute(client: OkHttpClient) {
-    val layers = rememberMapLayers()
+internal fun ExplorerRoute(repository: ExplorerRepository) {
+    val layers = rememberMapLayers(repository)
     ExplorerScreen(
-        places = { map -> PlacesRoute(client, map, layers) },
-        recreation = { sport, map -> RecreationRoute(client, sport, map, layers) },
+        places = { map -> PlacesRoute(repository, map, layers) },
+        recreation = { sport, map -> RecreationRoute(repository, sport, map, layers) },
     )
 }
 

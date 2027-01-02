@@ -86,6 +86,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier,
+    explorerSettings: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = uiState.preferences
@@ -319,6 +320,8 @@ fun SettingsScreen(
                     testTag = "settings_remote_notifications_row",
                 )
             }
+
+            explorerSettings()
 
             // CATEGORY 2 — APPARENCE
             PixelSettingsCategory(title = "Apparence") {

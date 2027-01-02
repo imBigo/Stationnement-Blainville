@@ -66,7 +66,7 @@ internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
 
 // Shared across Explorer sections. Only small display preferences belong in saved state.
 @Composable
-internal fun rememberMapLayers(): MapLayerState {
+internal fun rememberMapLayers(repository: ExplorerRepository? = null): MapLayerState {
     val state = rememberSaveable(saver = mapSaver(
         save = { state: MapLayerState ->
             val c = state.choice
@@ -88,8 +88,12 @@ internal fun rememberMapLayers(): MapLayerState {
         },
     )) { MapLayerState() }
     val assets = LocalContext.current.assets
-    LaunchedEffect(state) {
-        state.data = withContext(Dispatchers.Default) { CityLayers.load(assets) }
+    LaunchedEffect(state, repository) {
+        if (repository == null) {
+            state.data = withContext(Dispatchers.Default) { CityLayers.load(assets) }
+        } else {
+            repository.map.collect { state.data = it.layers?.data }
+        }
     }
     return state
 }

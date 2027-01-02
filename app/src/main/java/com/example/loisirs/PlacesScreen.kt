@@ -27,35 +27,17 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.rememberAnimationsEnabled
-import kotlinx.coroutines.CancellationException
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.launch
 
 @Composable
-internal fun PlacesRoute(client: OkHttpClient, mapState: MutableState<Boolean>, layers: MapLayerState) {
+internal fun PlacesRoute(repository: ExplorerRepository, mapState: MutableState<Boolean>, layers: MapLayerState) {
     val context = LocalContext.current.applicationContext
-    val store = remember(context, client) { PlacesStore(context, client) }
+    val store = repository.places
     var stars by remember { mutableStateOf(store.favorites) }
-    var directory by remember { mutableStateOf<Directory?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(refresh) {
-        loading = true
-        failed = false
-        try {
-            val previous = directory ?: store.local()
-            directory = previous
-            if (refresh > 0 || System.currentTimeMillis() - previous.checked !in 0L..3_600_000L) {
-                directory = store.refresh()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        }
-        loading = false
-    }
-    PlacesScreen(directory, loading, failed, stars, store, { refresh++ },
+    val state by repository.map.collectAsState()
+    val scope = rememberCoroutineScope()
+    PlacesScreen(state.directory, state.loading, state.placesFailed, stars, store,
+        { scope.launch { repository.refreshMap(placesOnly = true) } },
         { MapTiles.fetch(context, it) }, mapState, layers) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars
@@ -272,7 +254,8 @@ internal fun PlacesScreen(
             selecting = false
         }
     }
-    details?.let { place ->
+    details?.let { selected ->
+        val place = places.firstOrNull { it.mapKey == selected.mapKey } ?: selected
         PlaceDetails(place, store, place.mapKey in stars, tick, { favorite(place) },
             services = services, toggle = ::toggleService,
             showMap = {

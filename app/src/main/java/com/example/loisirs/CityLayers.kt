@@ -67,26 +67,32 @@ internal class CityLayers(val districts: List<District>, val sections: List<Cycl
     }
 
     companion object {
-        fun load(assets: AssetManager): CityLayers {
+        fun load(assets: AssetManager) = assets.open("carte.txt").bufferedReader().useLines { parse(it) }
+
+        fun parse(lines: Sequence<String>): CityLayers {
             val districts = mutableListOf<District>()
             val sections = mutableListOf<CycleSection>()
-            assets.open("carte.txt").bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    val fields = line.split('\t')
-                    val id = fields.first().toInt()
-                    val points = decode(fields.last())
-                    if (fields.size == 5) {
-                        val label = ParkPoint(fields[2].toInt() / 1e6, fields[3].toInt() / 1e6).project()
-                        districts += District(id, fields[1], label, points)
-                    } else {
-                        sections += CycleSection(CycleKind.entries.single { it.id == id }, points)
-                    }
+            for (line in lines) {
+                val fields = line.split('\t')
+                val id = fields.first().toInt()
+                val points = decode(fields.last())
+                require(points.size >= 2)
+                if (fields.size == 5) {
+                    require(points.size >= 4 && points.first() == points.last())
+                    val label = ParkPoint(fields[2].toInt() / 1e6, fields[3].toInt() / 1e6).project()
+                    require(label.inside(points))
+                    districts += District(id, fields[1], label, points)
+                } else {
+                    require(fields.size == 2)
+                    sections += CycleSection(CycleKind.entries.single { it.id == id }, points)
                 }
             }
+            require(districts.map { it.number } == (1..12).toList())
+            require(sections.map { it.kind }.toSet() == CycleKind.entries.toSet())
             return CityLayers(districts, sections)
         }
 
-        // Build-time, one line per independent path. See scripts/map_layers.py.
+        // One line per independent path. See scripts/map_layers.py.
         private fun decode(encoded: String): List<World> {
             var i = 0
             fun delta(): Int {
@@ -94,6 +100,7 @@ internal class CityLayers(val districts: List<District>, val sections: List<Cycl
                 var shift = 0
                 do {
                     val chunk = encoded[i++].code - 63
+                    require(chunk in 0..63 && shift <= 25)
                     n = n or ((chunk and 31) shl shift)
                     shift += 5
                 } while (chunk >= 32)
@@ -105,6 +112,7 @@ internal class CityLayers(val districts: List<District>, val sections: List<Cycl
                 while (i < encoded.length) {
                     lat += delta()
                     lon += delta()
+                    require(lat in 45600000..45740000 && lon in -73970000..-73760000)
                     add(ParkPoint(lat / 1e6, lon / 1e6).project())
                 }
             }

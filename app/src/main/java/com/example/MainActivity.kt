@@ -97,6 +97,7 @@ import com.example.ui.screens.InAppUpdateDialog
 import com.example.ui.screens.ReleaseNotesContent
 import com.example.ui.screens.RemoteNotificationsScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.ExplorerSettings
 import com.example.ui.theme.StationnementBlainvilleTheme
 import com.example.ui.viewmodel.HistoryViewModel
 import com.example.ui.viewmodel.HomeViewModel
@@ -155,6 +156,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private var requestedAction by mutableStateOf<String?>(null)
+
+    override fun onStart() {
+        super.onStart()
+        (application as StationnementApplication).checkExplorerOnOpen()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -410,7 +416,7 @@ fun StationnementBlainvilleApp(
                     },
                 ) {
                     composable(ROUTE_EXPLORE) {
-                        ExplorerRoute(container.okHttpClient)
+                        ExplorerRoute(container.explorer)
                     }
 
                     composable(ROUTE_HOME) {
@@ -446,7 +452,12 @@ fun StationnementBlainvilleApp(
                     }
 
                     composable(ROUTE_SETTINGS) {
+                        val app = context.applicationContext as StationnementApplication
                         SettingsScreen(
+                            explorerSettings = {
+                                val status by container.explorer.map.collectAsStateWithLifecycle()
+                                ExplorerSettings(status, app::refreshExplorer)
+                            },
                             uiState = settingsState,
                             notificationSystemStatus = notificationSystemStatus,
                             onAuthorizeNotifications = authorizeNotifications,

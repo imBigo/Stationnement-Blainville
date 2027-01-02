@@ -26,7 +26,12 @@ internal fun simplifyLine(points: List<World>, tolerance: Double): List<World> {
     val keep = BooleanArray(points.size)
     keep[0] = true
     keep[points.lastIndex] = true
-    fun split(start: Int, end: Int) {
+    fun split(start: Int, end: Int, depth: Int) {
+        // A path supplied by the City can be arbitrarily jagged. Preserve unsimplified detail at the cap.
+        if (depth >= 48) {
+            keep.fill(true, start, end + 1)
+            return
+        }
         val a = points[start]
         val b = points[end]
         val dx = b.x - a.x
@@ -48,11 +53,11 @@ internal fun simplifyLine(points: List<World>, tolerance: Double): List<World> {
         }
         if (index >= 0) {
             keep[index] = true
-            split(start, index)
-            split(index, end)
+            split(start, index, depth + 1)
+            split(index, end, depth + 1)
         }
     }
-    split(0, points.lastIndex)
+    split(0, points.lastIndex, 0)
     return points.filterIndexed { i, _ -> keep[i] }
 }
 

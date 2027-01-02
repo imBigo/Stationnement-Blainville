@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.StationnementApplication
 import com.example.domain.AppThemeMode
 import com.example.ui.theme.StationnementBlainvilleTheme
+import com.example.ui.screens.ExplorerSettings
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -130,6 +132,33 @@ class PlacesTest {
                 }
             }
         }
+    }
+
+    @Test fun settingsHaveIndependentTimestampsUnlimitedRefreshAndOfflineRetry() {
+        val placesAt = Instant.parse("2027-01-02T15:37:00Z")
+        val pathsAt = Instant.parse("2027-01-02T11:05:00Z")
+        val directory = Directory(places, placesAt.toEpochMilli())
+        val paths = LayerStore(app, OkHttpClient()).local().copy(checked = pathsAt.toEpochMilli())
+        val status = mutableStateOf(MapStatus(directory, paths))
+        var attempts = 0
+        rule.setContent {
+            StationnementBlainvilleTheme(themeMode = AppThemeMode.DARK) {
+                ExplorerSettings(status.value) { attempts++ }
+            }
+        }
+        rule.onNodeWithTag("places_checked").assertTextEquals("Vérifiés le " + localTime.format(placesAt))
+        rule.onNodeWithTag("paths_checked").assertTextEquals("Vérifiés le " + localTime.format(pathsAt))
+        repeat(2) { rule.onNodeWithTag("explorer_refresh").assertIsEnabled().performClick() }
+        rule.runOnIdle {
+            assertEquals(2, attempts)
+            status.value = status.value.copy(checkingLayers = true)
+        }
+        rule.onNodeWithTag("explorer_refresh").assertIsNotEnabled()
+        rule.runOnIdle { status.value = status.value.copy(checkingLayers = false, layersFailed = true) }
+        rule.onNodeWithTag("paths_checked").assertTextContains("En mémoire", substring = true)
+        rule.onNodeWithTag("places_checked").assertTextEquals("Vérifiés le " + localTime.format(placesAt))
+        rule.onNodeWithText("Réessayer").performClick()
+        rule.runOnIdle { assertEquals(3, attempts) }
     }
 
     @Test fun hideMarkersOnTheBaseMapAndBringThemBackWithoutOpeningLayers() {

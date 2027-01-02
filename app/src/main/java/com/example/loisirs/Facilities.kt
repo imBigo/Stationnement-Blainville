@@ -27,7 +27,9 @@ internal data class Facility(
     val cityUrl: String,
     val mapUrl: String?,
     val hours: List<Hours>,
+    val site: CityPoint? = null,
 ) {
+    val point get() = mapUrl?.parkSlug()?.let { slug -> site?.takeIf { it.slug == slug }?.point ?: parkPoints[slug] }
     val parkKey = park.normalized()
     val searchTerms = "$park $kind $address".normalized()
     val shortName = kind.removePrefix("Patinoire ").removePrefix("Terrain ")

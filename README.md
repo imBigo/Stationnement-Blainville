@@ -30,6 +30,14 @@ Touchez **Historique** pour ouvrir le calendrier ou la liste. L’aperçu des se
 
 Passez de **Lieux** à **Patinoires** ou **Baseball** sans perdre la vue choisie, liste ou carte. Chaque section conserve sa recherche et ses filtres.
 
+### Actualisation des données
+
+À la première ouverture de la journée, Repères Blainville vérifie les lieux, les districts, les pistes cyclables et les bulletins sportifs. Cette vérification automatique a lieu au maximum une fois par jour, selon la date à Blainville. Si elle échoue, la dernière copie valide reste disponible. Les alertes de stationnement fonctionnent indépendamment de cette vérification.
+
+Dans **Réglages → Explorer**, consultez séparément les dates de vérification des lieux et des tracés. Touchez **Actualiser maintenant** pour vérifier les deux à tout moment. Si la connexion a échoué, touchez **Réessayer**. Dans **Lieux**, la flèche et le geste de rafraîchissement actualisent le catalogue et vérifient les tracés si les liens de la Ville ont changé.
+
+Les onglets **Patinoires** et **Baseball** consultent aussi leur bulletin à l’ouverture. Les nouvelles installations publiées au format reconnu apparaissent dans la liste. Leur affichage sur la carte nécessite un lien vers un parc dont les coordonnées sont disponibles.
+
 ### Lieux
 
 - Parcourez les catégories ou cherchez une activité, même sans accents. Sélectionnez plusieurs critères pour trouver, par exemple, un parc avec des jeux d’eau et un stationnement. Le bouton de confirmation indique le nombre de résultats.
@@ -51,7 +59,7 @@ Dans **Explorer → Carte → Couches**, choisissez les éléments à afficher. 
 - **Pistes cyclables** — Combinez les six catégories ou choisissez **Tout cocher**. Touchez un tracé pour connaître son type. Les pointillés rouges indiquent les tronçons classés « Non conviviale » par la Ville.
 - **Repères** — Masquez ou réaffichez les lieux et les installations sans changer la sélection des districts ou des pistes.
 
-Les limites des districts et les 178 tronçons cyclables proviennent des fichiers KML de la [carte interactive de Blainville](https://blainville.ca/carte-interactive) du 1er janvier 2027. Ces données sont intégrées à l’application. Elles ne renseignent pas sur les fermetures, les travaux ou le déneigement. Pour actualiser les données avant une compilation, lancez `python3 scripts/map_layers.py` à la racine du dépôt et vérifiez les changements.
+La copie intégrée contient les 12 districts et 178 tronçons cyclables de la [carte interactive de Blainville](https://blainville.ca/carte-interactive). L’application utilise les identifiants de version des fichiers KML pour éviter de télécharger à nouveau les coordonnées inchangées. Les tracés ne renseignent pas sur les fermetures, les travaux ou le déneigement. Pour renouveler la copie intégrée avant une compilation, lancez `python3 scripts/map_layers.py` à la racine du dépôt et vérifiez les changements.
 
 ### Carte et confidentialité
 

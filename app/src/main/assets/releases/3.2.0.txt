@@ -1,0 +1,5 @@
+Les données d’Explorer s’actualisent à la première ouverture de la journée.
+
+• Dans Réglages → Explorer, consultez les dates de vérification des lieux et des tracés. Touchez « Actualiser maintenant » aussi souvent que vous le souhaitez.
+• Les onglets Patinoires et Baseball vérifient aussi les bulletins de la Ville à chaque ouverture. Les nouvelles installations apparaissent dans la liste et sur la carte lorsque leurs coordonnées sont disponibles.
+• Sans réseau, vous gardez les dernières données valides. Une fois la connexion rétablie, touchez « Réessayer » dans Réglages → Explorer pour actualiser les lieux, les districts et les pistes cyclables.

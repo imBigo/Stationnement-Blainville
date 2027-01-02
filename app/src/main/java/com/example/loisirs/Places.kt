@@ -97,6 +97,12 @@ internal fun List<Place>.sections(stars: Set<String>): List<PlaceSection> {
 
 internal data class PlaceInfo(val address: String, val hours: String, val phone: String)
 
+internal fun JSONObject.categories(): Set<Int> = when (val ids = opt("categoriesID")) {
+    is JSONArray -> (0 until ids.length()).map { ids.optInt(it) }.toSet()
+    is JSONObject -> ids.keys().asSequence().map { ids.optInt(it) }.toSet()
+    else -> emptySet()
+}
+
 internal object PlacesParser {
     const val URL = "https://blainville.ca/api/v1/pois"
     private val slug = Regex("[a-z0-9-]{1,150}")
@@ -112,11 +118,7 @@ internal object PlacesParser {
                 val point = ParkPoint(position.optDouble("lat"), position.optDouble("lng"))
                 if (point.latitude !in 45.60..45.74 || point.longitude !in -73.97..-73.76) continue
                 // Sparse PHP arrays arrive as objects. Their values are category IDs.
-                val tags = when (val ids = row.opt("categoriesID")) {
-                    is JSONArray -> (0 until ids.length()).map { ids.optInt(it) }.toSet()
-                    is JSONObject -> ids.keys().asSequence().map { ids.optInt(it) }.toSet()
-                    else -> continue
-                }
+                val tags = row.categories()
                 // Municipal sites and parks only. Bicycle racks at shops are not shop listings.
                 if (1 !in tags && 2 !in tags) continue
                 val id = row.optInt("id")

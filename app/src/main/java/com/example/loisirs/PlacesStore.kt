@@ -10,12 +10,21 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-internal data class Directory(val places: List<Place>, val checked: Long = 0)
+internal data class Directory(val places: List<Place>, val checked: Long = 0,
+    val sources: List<LayerSource> = emptyList())
 
 internal class PlacesStore(private val context: Context, client: OkHttpClient) {
     private val city = CityClient(client)
     private val settings = context.getSharedPreferences("lieux", Context.MODE_PRIVATE)
-    private val file = AtomicFile(File(context.cacheDir, "lieux.json"))
+    private val file = AtomicFile(File(context.noBackupFilesDir, "lieux.json"))
+
+    private fun directory(text: String, time: Long): Directory {
+        val places = PlacesParser.parse(text)
+        if (places.size < 50 || places.none { 1 in it.tags } || places.none { 2 in it.tags })
+            throw IOException("Catalogue incomplet")
+        // Keep a valid place directory even if the City temporarily drops its KML links.
+        return Directory(places, time, LayerSource.fromCatalog(text))
+    }
 
     var favorites: Set<String>
         get() = settings.getStringSet("favoris", emptySet()).orEmpty().toSet()
@@ -37,7 +46,8 @@ internal class PlacesStore(private val context: Context, client: OkHttpClient) {
 
     suspend fun local(): Directory = withContext(Dispatchers.IO) {
         try {
-            Directory(PlacesParser.parse(file.readFully().decodeToString()), file.baseFile.lastModified())
+            val saved = if (file.baseFile.exists()) file else AtomicFile(File(context.cacheDir, "lieux.json"))
+            directory(saved.readFully().decodeToString(), saved.baseFile.lastModified())
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -48,12 +58,9 @@ internal class PlacesStore(private val context: Context, client: OkHttpClient) {
 
     suspend fun refresh(): Directory = withContext(Dispatchers.IO) {
         val data = city.get(PlacesParser.URL)
-        val places = PlacesParser.parse(data)
-        // Never replace a complete directory with a truncated response or a changed schema.
-        if (places.size < 50 || places.none { 1 in it.tags } || places.none { 2 in it.tags })
-            throw IOException("Catalogue incomplet")
+        val result = directory(data, System.currentTimeMillis())
         write(file, data)
-        Directory(places, System.currentTimeMillis())
+        result
     }
 
     private fun detail(site: CityPoint) = AtomicFile(File(context.cacheDir, "lieu-${site.id}.json"))
