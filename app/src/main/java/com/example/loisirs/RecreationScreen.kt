@@ -46,13 +46,11 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import okhttp3.OkHttpClient
 
 private const val ParkMoveMillis = 260
 
-private val localTime = DateTimeFormatter.ofPattern("d MMM à HH 'h' mm", Locale.CANADA_FRENCH)
+internal val localTime = DateTimeFormatter.ofPattern("d MMM à HH 'h' mm", Locale.CANADA_FRENCH)
     .withZone(BlainvilleTimeRules.BLAINVILLE_ZONE)
 
 internal data class Board(
@@ -62,12 +60,18 @@ internal data class Board(
 )
 
 @Composable
-internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: MutableState<Boolean>, layers: MapLayerState) {
+internal fun RecreationRoute(repository: ExplorerRepository, sport: Sport, mapState: MutableState<Boolean>, layers: MapLayerState) {
     val context = LocalContext.current.applicationContext
-    val store = remember(context, client) { FacilityStore(context, client) }
+    val store = repository.facilities
     var stars by remember { mutableStateOf(store.favorites) }
     var refresh by remember { mutableIntStateOf(0) }
-    var board by remember(sport) { mutableStateOf(Board()) }
+    val current by remember(repository, sport) { repository.board(sport) }.collectAsState()
+    val directory = layers.status?.directory
+    val board = remember(current, directory) {
+        val snapshot = current.snapshot
+        if (snapshot == null || directory == null) current
+        else current.copy(snapshot = snapshot.copy(report = snapshot.report.locatedIn(directory)))
+    }
 
     var now by remember { mutableStateOf(BlainvilleTimeRules.nowBlainville().toLocalDateTime()) }
     fun updateClock() { now = BlainvilleTimeRules.nowBlainville().toLocalDateTime() }
@@ -82,18 +86,12 @@ internal fun RecreationRoute(client: OkHttpClient, sport: Sport, mapState: Mutab
         val age = System.currentTimeMillis() - (board.snapshot?.checkedAt ?: 0L)
         if (!board.loading && (board.failed || age !in 0L..120_000L)) refresh++
     }
-    LaunchedEffect(sport, refresh) {
-        val target = sport
-        board = Board(snapshot = board.snapshot ?: store.cache(target))
-        try {
-            board = Board(snapshot = store.refresh(target), loading = false)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            board = board.copy(loading = false, failed = true)
-        }
-    }
-    RecreationScreen(sport, board, stars, { updateClock(); refresh++ }, mapState = mapState,
+    LaunchedEffect(sport, refresh) { repository.refreshSport(sport) }
+    RecreationScreen(sport, board, stars, {
+        updateClock()
+        refresh++
+        if (mapState.value) layers.checkNow()
+    }, mapState = mapState,
         now = now, layers = layers, fetchTile = { MapTiles.fetch(context, it) }) { key ->
         stars = if (key in stars) stars - key else stars + key
         store.favorites = stars

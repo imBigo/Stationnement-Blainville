@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.withDarkContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import java.time.Instant
 
 internal data class LayerChoice(
     val districts: Boolean = false,
@@ -59,6 +61,9 @@ internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
     var choice by mutableStateOf(initial)
     var data by mutableStateOf<CityLayers?>(null)
 
+    var status by mutableStateOf<MapStatus?>(null)
+    var checkNow: () -> Unit = {}
+
     fun revealMarker() {
         choice = choice.copy(markers = true, selectedDistricts = emptySet())
     }
@@ -66,7 +71,7 @@ internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
 
 // Shared across Explorer sections. Only small display preferences belong in saved state.
 @Composable
-internal fun rememberMapLayers(): MapLayerState {
+internal fun rememberMapLayers(repository: ExplorerRepository? = null): MapLayerState {
     val state = rememberSaveable(saver = mapSaver(
         save = { state: MapLayerState ->
             val c = state.choice
@@ -88,8 +93,22 @@ internal fun rememberMapLayers(): MapLayerState {
         },
     )) { MapLayerState() }
     val assets = LocalContext.current.assets
-    LaunchedEffect(state) {
-        state.data = withContext(Dispatchers.Default) { CityLayers.load(assets) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state, repository) {
+        if (repository == null) {
+            state.data = withContext(Dispatchers.Default) { CityLayers.load(assets) }
+        } else {
+            state.checkNow = {
+                val current = repository.map.value
+                if (!current.loading && !current.checkingLayers) {
+                    scope.launch { repository.refreshMap(manual = true) }
+                }
+            }
+            repository.map.collect { value ->
+                state.status = value
+                state.data = value.layers?.data
+            }
+        }
     }
     return state
 }
@@ -143,8 +162,7 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     onAll = { tick(); draft = draft.copy(selectedDistricts = emptySet()) },
                     onToggle = { tick(); draft = draft.toggleDistrict(it) },
                 )
-                Text(if (draft.markers) "Masque les repères pour mieux voir les numéros des districts."
-                    else "Touche un district sur la carte pour l’ajouter. Décoche-le ici pour le retirer.",
+                Text("Touche un district sur la carte pour l’ajouter. Décoche-le ici pour le retirer.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
@@ -171,6 +189,29 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     RouteSample(kind)
                     Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Checkbox(checked, onCheckedChange = null)
+                }
+            }
+            state.status?.let { status ->
+                HorizontalDivider(Modifier.padding(top = 12.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val busy = status.loading || status.checkingLayers
+                    fun stamp(time: Long?) = if (time == null || time == 0L) "Copie intégrée"
+                        else localTime.format(Instant.ofEpochMilli(time))
+                    Column(Modifier.weight(1f)) {
+                        Text(when {
+                            busy -> "Vérification en cours…"
+                            status.layersFailed || status.placesFailed -> "Données en mémoire"
+                            else -> "Dernière vérification"
+                        }, style = MaterialTheme.typography.labelLarge)
+                        Text("Lieux · " + stamp(status.directory?.checked), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                        Text("Tracés · " + stamp(status.layers?.checked), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { tick(); state.checkNow() }, enabled = !busy,
+                        modifier = Modifier.testTag("layers_check")) {
+                        Text(if (status.layersFailed || status.placesFailed) "Réessayer" else "Vérifier")
+                    }
                 }
             }
         }

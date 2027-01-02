@@ -20,7 +20,8 @@ import kotlin.coroutines.resumeWithException
 internal data class Snapshot(val report: Report, val checkedAt: Long)
 
 internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
-    private val dir = context.cacheDir
+    private val dir = context.noBackupFilesDir
+    private val legacy = context.cacheDir
     private val settings = context.getSharedPreferences("loisirs", Context.MODE_PRIVATE)
     private val city = CityClient(baseClient)
 
@@ -32,7 +33,8 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
 
     suspend fun cache(sport: Sport): Snapshot? = withContext(Dispatchers.IO) {
         try {
-            val saved = file(sport)
+            val saved = file(sport).takeIf { it.baseFile.exists() }
+                ?: AtomicFile(File(legacy, sport.slug + ".html"))
             val html = saved.openRead().bufferedReader().use { it.readText() }
             Snapshot(FacilityParser.parse(sport, html), saved.baseFile.lastModified())
         } catch (_: IOException) {
@@ -63,12 +65,18 @@ internal class FacilityStore(context: Context, baseClient: OkHttpClient) {
     }
 }
 
+internal data class CityResponse(val text: String, val etag: String)
+
 internal class CityClient(baseClient: OkHttpClient) {
     private val http = baseClient.newBuilder().followRedirects(false).followSslRedirects(false)
         .callTimeout(15, TimeUnit.SECONDS).build()
 
-    suspend fun get(url: String): String {
+    suspend fun get(url: String): String = checkNotNull(fetch(url, "")).text
+
+    // A 304 is meaningful only if we sent a validator for that exact URL.
+    suspend fun fetch(url: String, etag: String): CityResponse? {
         val request = Request.Builder().url(url)
+            .apply { if (etag.isNotEmpty()) header("If-None-Match", etag) }
             .header("Accept-Language", "fr-CA,fr;q=0.9")
             .header("Cache-Control", "no-cache")
             .header("User-Agent", "StationnementBlainvilleAndroid/${BuildConfig.VERSION_NAME} (+https://github.com/imBigo/Stationnement-Blainville)")
@@ -76,7 +84,7 @@ internal class CityClient(baseClient: OkHttpClient) {
         return download(request)
     }
 
-    private suspend fun download(request: Request): String = suspendCancellableCoroutine { result ->
+    private suspend fun download(request: Request): CityResponse? = suspendCancellableCoroutine { result ->
         val call = http.newCall(request)
         result.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
@@ -87,13 +95,15 @@ internal class CityClient(baseClient: OkHttpClient) {
             override fun onResponse(call: Call, response: Response) {
                 try {
                     val html = response.use {
-                        val body = it.body ?: throw IOException("Page vide")
-                        if (!it.isSuccessful || it.request.url.host != "blainville.ca" ||
+                        if (it.request.url.host != "blainville.ca" ||
                             !it.request.url.isHttps || it.request.url != request.url
                         ) throw IOException("Page municipale indisponible")
+                        if (it.code == 304 && request.header("If-None-Match") != null) return@use null
+                        if (it.code != 200) throw IOException("Réponse municipale incomplète")
+                        val body = it.body ?: throw IOException("Page vide")
                         val source = body.source()
                         if (source.request(2_000_001L)) throw IOException("Page trop volumineuse")
-                        body.string()
+                        CityResponse(body.string(), it.header("ETag").orEmpty().takeIf { tag -> tag.length <= 200 }.orEmpty())
                     }
                     result.resume(html)
                 } catch (e: IOException) {

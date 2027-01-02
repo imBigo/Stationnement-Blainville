@@ -1,5 +1,6 @@
 """Refresh Blainville's bundled district and cycle layers from the City's public KML."""
 import json
+import tempfile
 from pathlib import Path
 import re
 import subprocess
@@ -11,9 +12,10 @@ BIKE = {95: 'chaussee-designee', 96: 'criblure-de-pierre', 97: 'en-site-propre',
         98: 'la-route-verte', 99: 'non-conviviale', 100: 'sur-route'}
 
 
-def download(url):
+def download(url, headers=None):
+    extra = ['--dump-header', headers] if headers else []
     return subprocess.check_output(['curl', '-fsS', '--max-time', '40', '--retry', '2',
-                                    '--max-filesize', '3000000', '--proto', '=https', url])
+                                    '--max-filesize', '3000000', '--proto', '=https', *extra, url])
 
 
 def coordinates(element):
@@ -62,7 +64,7 @@ def label_point(ring):
 
 
 def build(catalog, fetch):
-    districts, routes = {}, {}
+    districts, routes, sources = {}, {}, {}
     for row in catalog['data']['pois']:
         tags = row['categoriesID']
         tags = set(tags.values() if isinstance(tags, dict) else tags)
@@ -70,10 +72,12 @@ def build(catalog, fetch):
             continue
         if not row['kml'].startswith('https://blainville.ca/storage/app/uploads/public/'):
             raise ValueError('Unexpected external KML source')
-        root = ET.fromstring(fetch(row['kml']))
+        xml, etag = fetch(row['kml'])
+        root = ET.fromstring(xml)
         if 67 in tags:
             district, name = re.fullmatch(r'District (\d+) [-–] (.+)', row['nom']).groups()
             number = int(district)
+            sources[number] = [row['kml'], etag]
             ring, = root.findall('.//{*}Polygon//{*}coordinates')
             points = coordinates(ring)
             if points[0] != points[-1] or number in districts:
@@ -84,6 +88,7 @@ def build(catalog, fetch):
             category, = tags.intersection(BIKE)
             if row['slug'] != BIKE[category] or category in routes:
                 raise ValueError('Unexpected cycle category')
+            sources[category] = [row['kml'], etag]
             lines = root.findall('.//{*}LineString/{*}coordinates')
             if not lines:
                 raise ValueError('Missing cycle paths')
@@ -94,6 +99,17 @@ def build(catalog, fetch):
     rows.extend(line for key in sorted(routes) for line in routes[key])
     OUTPUT.write_text('\n'.join(rows) + '\n', encoding='utf-8')
 
+    OUTPUT.with_name('carte-sources.json').write_text(
+        json.dumps(sources, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+
+
+def kml(url):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'headers'
+        xml = download(url, str(path))
+        tag = re.search(r'(?im)^etag:[ \t]*([^\r\n]+)', path.read_text())
+        return xml, tag[1].strip() if tag else ''
+
 
 if __name__ == '__main__':
-    build(json.loads(download(SOURCE)), download)
+    build(json.loads(download(SOURCE)), kml)

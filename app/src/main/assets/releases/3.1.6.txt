@@ -1,0 +1,3 @@
+• Lieux vérifie chaque jour les lieux, les districts, les pistes cyclables, les patinoires et les terrains de baseball quand une connexion est disponible.
+• Dans Carte → Couches, consulte la dernière vérification ou touche « Vérifier » pour la relancer.
+• Sans réseau, tu gardes la dernière copie valide. Les repères et les tracés restent affichés pendant la vérification.

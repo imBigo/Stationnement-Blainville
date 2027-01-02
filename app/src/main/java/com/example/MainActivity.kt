@@ -408,7 +408,7 @@ fun StationnementBlainvilleApp(
                     },
                 ) {
                     composable(ROUTE_EXPLORE) {
-                        ExplorerRoute(container.okHttpClient)
+                        ExplorerRoute(container.explorer)
                     }
 
                     composable(ROUTE_HOME) {

@@ -113,7 +113,7 @@ internal fun MapCredits(dismiss: () -> Unit) {
         CreditLink("© contributeurs OpenStreetMap", "https://www.openstreetmap.org/copyright")
 
         SectionTitle("Districts et pistes cyclables", divider = true)
-        Text("Tracés de la Ville de Blainville intégrés le 1er janvier 2027. La carte ne précise pas l’état des pistes.",
+        Text("Tracés de la Ville de Blainville. La date de vérification figure dans Couches. La carte ne précise pas l’état des pistes.",
             style = MaterialTheme.typography.bodyMedium)
         CreditLink("Carte interactive de la Ville", "https://blainville.ca/carte-interactive")
         SectionTitle("Limite de Blainville", divider = true)

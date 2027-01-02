@@ -27,8 +27,15 @@ internal val parkPoints = mapOf(
     "parc-equestre" to ParkPoint(45.68367289, -73.87206513),
 )
 
-internal val Facility.point: ParkPoint?
-    get() = mapUrl?.trimEnd('/')?.substringAfterLast('/')?.let(parkPoints::get)
+internal fun String.parkSlug() = trimEnd('/').substringAfterLast('/')
+
+internal fun Report.locatedIn(directory: Directory): Report {
+    val sites = directory.places.flatMap { it.sites }.associateBy { it.slug }
+    return copy(facilities = facilities.map { facility ->
+        val site = facility.mapUrl?.parkSlug()?.let(sites::get)
+        if (site == null) facility else facility.copy(site = site)
+    })
+}
 
 internal data class World(val x: Double, val y: Double)
 

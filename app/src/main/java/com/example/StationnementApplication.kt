@@ -19,6 +19,8 @@ import com.example.security.DeviceKeyCipher
 import com.example.updates.InAppUpdater
 import com.example.widget.ParkingWidgetUpdater
 import com.example.worker.WorkScheduler
+import com.example.worker.ExplorerSyncWorker
+import com.example.loisirs.ExplorerRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,7 @@ class AppContainer(private val appContext: Context) {
     val barkDatabase: BarkDatabase by lazy { BarkDatabase.getInstance(appContext) }
     val preferencesRepository: PreferencesRepository by lazy { PreferencesRepository(appContext) }
     val okHttpClient: OkHttpClient by lazy { BlainvilleWebClient.defaultOkHttpClient() }
+    internal val explorer by lazy { ExplorerRepository(appContext, okHttpClient) }
     val webClient: BlainvilleWebClient by lazy { BlainvilleWebClient(okHttpClient = okHttpClient) }
     val htmlParser: BlainvilleHtmlParser by lazy { BlainvilleHtmlParser() }
     val notificationManager: ParkingNotificationManager by lazy { ParkingNotificationManager(appContext) }
@@ -117,6 +120,7 @@ class StationnementApplication : Application(), androidx.work.Configuration.Prov
         container.notificationManager.ensureChannelsCreated()
 
         appScope.launch {
+            runCatching { ExplorerSyncWorker.schedule(this@StationnementApplication) }
             runCatching {
                 container.preferencesRepository.migrateGithubRepoIfNeeded()
                 container.preferencesRepository.initializeVersionTrackingIfFirstInstall(BuildConfig.VERSION_CODE)

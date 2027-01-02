@@ -23,7 +23,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import okhttp3.OkHttpClient
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.launch
 
 private enum class Section(val title: String, val icon: ImageVector, val sport: Sport?) {
     PLACES("Lieux", Icons.Rounded.Place, null),
@@ -32,11 +34,15 @@ private enum class Section(val title: String, val icon: ImageVector, val sport: 
 }
 
 @Composable
-internal fun ExplorerRoute(client: OkHttpClient) {
-    val layers = rememberMapLayers()
+internal fun ExplorerRoute(repository: ExplorerRepository) {
+    val scope = rememberCoroutineScope()
+    val layers = rememberMapLayers(repository)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch { repository.refreshMap() }
+    }
     ExplorerScreen(
-        places = { map -> PlacesRoute(client, map, layers) },
-        recreation = { sport, map -> RecreationRoute(client, sport, map, layers) },
+        places = { map -> PlacesRoute(repository, map, layers) },
+        recreation = { sport, map -> RecreationRoute(repository, sport, map, layers) },
     )
 }
 
