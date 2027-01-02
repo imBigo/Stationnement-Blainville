@@ -22,8 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.withDarkContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import java.time.Instant
 
 internal data class LayerChoice(
     val districts: Boolean = false,
@@ -61,9 +59,6 @@ internal class MapLayerState(initial: LayerChoice = LayerChoice()) {
     var choice by mutableStateOf(initial)
     var data by mutableStateOf<CityLayers?>(null)
 
-    var status by mutableStateOf<MapStatus?>(null)
-    var checkNow: () -> Unit = {}
-
     fun revealMarker() {
         choice = choice.copy(markers = true, selectedDistricts = emptySet())
     }
@@ -93,21 +88,11 @@ internal fun rememberMapLayers(repository: ExplorerRepository? = null): MapLayer
         },
     )) { MapLayerState() }
     val assets = LocalContext.current.assets
-    val scope = rememberCoroutineScope()
     LaunchedEffect(state, repository) {
         if (repository == null) {
             state.data = withContext(Dispatchers.Default) { CityLayers.load(assets) }
         } else {
-            state.checkNow = {
-                val current = repository.map.value
-                if (!current.loading && !current.checkingLayers) {
-                    scope.launch { repository.refreshMap(manual = true) }
-                }
-            }
-            repository.map.collect { value ->
-                state.status = value
-                state.data = value.layers?.data
-            }
+            repository.map.collect { state.data = it.layers?.data }
         }
     }
     return state
@@ -189,28 +174,6 @@ internal fun LayersButton(state: MapLayerState, tick: () -> Unit) {
                     RouteSample(kind)
                     Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Checkbox(checked, onCheckedChange = null)
-                }
-            }
-            state.status?.let { status ->
-                HorizontalDivider(Modifier.padding(top = 12.dp))
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val busy = status.loading || status.checkingLayers
-                    val checked = status.layers?.checked ?: 0L
-                    val stamp = if (checked == 0L) "Copie intégrée" else localTime.format(Instant.ofEpochMilli(checked))
-                    Column(Modifier.weight(1f)) {
-                        Text("Districts et pistes cyclables", style = MaterialTheme.typography.labelLarge)
-                        Text(when {
-                            status.checkingLayers -> "Vérification des tracés…"
-                            status.layersFailed -> "En mémoire · $stamp"
-                            checked == 0L -> stamp
-                            else -> "Vérifiés le $stamp"
-                        }, Modifier.testTag("paths_checked"), style = MaterialTheme.typography.bodySmall,
-                            color = if (status.layersFailed) colors.error else colors.onSurfaceVariant)
-                    }
-                    TextButton(onClick = { tick(); state.checkNow() }, enabled = !busy,
-                        modifier = Modifier.testTag("layers_check")) {
-                        Text(if (status.layersFailed) "Réessayer" else "Vérifier")
-                    }
                 }
             }
         }

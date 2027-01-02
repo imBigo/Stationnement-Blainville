@@ -66,7 +66,8 @@ internal fun RecreationRoute(repository: ExplorerRepository, sport: Sport, mapSt
     var stars by remember { mutableStateOf(store.favorites) }
     var refresh by remember { mutableIntStateOf(0) }
     val current by remember(repository, sport) { repository.board(sport) }.collectAsState()
-    val directory = layers.status?.directory
+    val mapStatus by repository.map.collectAsState()
+    val directory = mapStatus.directory
     val board = remember(current, directory) {
         val snapshot = current.snapshot
         if (snapshot == null || directory == null) current
@@ -90,7 +91,6 @@ internal fun RecreationRoute(repository: ExplorerRepository, sport: Sport, mapSt
     RecreationScreen(sport, board, stars, {
         updateClock()
         refresh++
-        if (mapState.value) layers.checkNow()
     }, mapState = mapState,
         now = now, layers = layers, fetchTile = { MapTiles.fetch(context, it) }) { key ->
         stars = if (key in stars) stars - key else stars + key

@@ -25,9 +25,11 @@ internal data class MapStatus(
     val checkingLayers: Boolean = false,
     val placesFailed: Boolean = false,
     val layersFailed: Boolean = false,
-)
+) {
+    val busy get() = loading || checkingLayers
+}
 
-// One owner for the UI and WorkManager. Publish the directory immediately, independently of the KML files.
+// Share the same data and refresh lock between the app, settings and Explorer.
 internal class ExplorerRepository(
     context: Context, client: OkHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -35,7 +37,9 @@ internal class ExplorerRepository(
     val places = PlacesStore(context, client)
     val facilities = FacilityStore(context, client)
     private val layers = LayerStore(context, client)
+    private val lastOpen = context.getSharedPreferences("explorer_checks", Context.MODE_PRIVATE)
     private val mapLock = Mutex()
+    private val openLock = Mutex()
     private val current = MutableStateFlow(MapStatus())
     val map = current.asStateFlow()
 
@@ -43,33 +47,51 @@ internal class ExplorerRepository(
     private val boards = Sport.entries.associateWith { MutableStateFlow(Board(loading = false)) }
     fun board(sport: Sport) = boards.getValue(sport).asStateFlow()
 
-    suspend fun refreshMap(manual: Boolean = false, foreground: Boolean = true): Boolean = withContext(Dispatchers.IO) {
-        mapLock.withLock {
+    // Called only from the visible activity. Background parking jobs must not trigger a city sync.
+    suspend fun onAppOpen() = withContext(Dispatchers.IO) {
+        openLock.withLock {
             val now = clock()
+            val alreadyTried = checkedToday(lastOpen.getLong("automatic", 0L), now)
+            if (alreadyTried) {
+                // A cold launch still needs to hydrate the UI, even after a previous failed attempt.
+                mapLock.withLock {
+                    if (current.value.layers == null) {
+                        val saved = places.local()
+                        val previous = layers.local()
+                        current.value = MapStatus(saved, previous,
+                            placesFailed = !checkedToday(saved.checked, now),
+                            layersFailed = !checkedToday(previous.checked, now) || !previous.matches(saved.sources))
+                    }
+                }
+                return@withLock
+            }
+            lastOpen.edit().putLong("automatic", now).commit()
+            refreshMap()
+            for (sport in Sport.entries) refreshSport(sport, daily = true)
+        }
+    }
+
+    // The arrow and pull gesture in Lieux refresh just the catalogue. Settings always checks all sources.
+    suspend fun refreshMap(placesOnly: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        mapLock.withLock {
             val saved = current.value.directory ?: places.local()
-            current.value = current.value.copy(directory = saved)
             val previous = current.value.layers ?: layers.local()
-            current.value = current.value.copy(layers = previous)
-            val checkLayers = manual || current.value.layersFailed || !checkedToday(previous.checked, now) ||
-                !previous.matches(saved.sources)
-            val checkPlaces = checkLayers || current.value.placesFailed || !checkedToday(saved.checked, now) ||
-                (foreground && now - saved.checked >= 3_600_000L)
-            if (!checkPlaces) return@withLock true
-            current.value = current.value.copy(loading = true, placesFailed = false)
+            current.value = current.value.copy(directory = saved, layers = previous,
+                loading = true, placesFailed = false, layersFailed = placesOnly && current.value.layersFailed)
             try {
                 val fresh = places.refresh()
-                current.value = current.value.copy(directory = fresh, loading = false)
-                if (checkLayers || fresh.sources != saved.sources) {
-                    current.value = current.value.copy(checkingLayers = true, layersFailed = false)
+                val checkPaths = !placesOnly || !previous.matches(fresh.sources)
+                current.value = current.value.copy(directory = fresh, loading = false, checkingLayers = checkPaths)
+                if (checkPaths) {
                     val update = layers.refresh(previous, fresh.sources, clock())
-                    current.value = current.value.copy(layers = update)
+                    current.value = current.value.copy(layers = update, layersFailed = false)
                 }
                 true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 current.value = current.value.copy(placesFailed = current.value.loading,
-                    layersFailed = checkLayers || current.value.checkingLayers)
+                    layersFailed = !placesOnly || current.value.checkingLayers || current.value.layersFailed)
                 false
             } finally {
                 current.value = current.value.copy(loading = false, checkingLayers = false)
@@ -100,12 +122,5 @@ internal class ExplorerRepository(
                 if (board.value.loading) board.value = board.value.copy(loading = false)
             }
         }
-    }
-
-    suspend fun daily(): Boolean {
-        var complete = refreshMap(foreground = false)
-        // A temporarily unavailable bulletin must not block the other sport.
-        for (sport in Sport.entries) if (!refreshSport(sport, daily = true)) complete = false
-        return complete
     }
 }

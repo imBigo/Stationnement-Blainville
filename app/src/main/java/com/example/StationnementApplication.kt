@@ -19,7 +19,6 @@ import com.example.security.DeviceKeyCipher
 import com.example.updates.InAppUpdater
 import com.example.widget.ParkingWidgetUpdater
 import com.example.worker.WorkScheduler
-import com.example.worker.ExplorerSyncWorker
 import com.example.loisirs.ExplorerRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +108,15 @@ class StationnementApplication : Application(), androidx.work.Configuration.Prov
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // Keep a refresh alive when switching tabs or recreating the activity.
+    internal fun checkExplorerOnOpen() {
+        appScope.launch { container.explorer.onAppOpen() }
+    }
+
+    internal fun refreshExplorer() {
+        appScope.launch { container.explorer.refreshMap() }
+    }
+
     override val workManagerConfiguration: androidx.work.Configuration
         get() = androidx.work.Configuration.Builder()
             .setMinimumLoggingLevel(android.util.Log.INFO)
@@ -120,7 +128,6 @@ class StationnementApplication : Application(), androidx.work.Configuration.Prov
         container.notificationManager.ensureChannelsCreated()
 
         appScope.launch {
-            runCatching { ExplorerSyncWorker.schedule(this@StationnementApplication) }
             runCatching {
                 container.preferencesRepository.migrateGithubRepoIfNeeded()
                 container.preferencesRepository.initializeVersionTrackingIfFirstInstall(BuildConfig.VERSION_CODE)

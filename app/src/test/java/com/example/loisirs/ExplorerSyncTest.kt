@@ -103,22 +103,70 @@ class ExplorerSyncTest {
         }
     }
 
+    private fun normalReply(req: Request): String? = when (req.url.toString()) {
+        PlacesParser.URL -> catalogue
+        Sport.ICE.url -> bulletin("Patinoire avec bandes")
+        Sport.BALL.url -> bulletin("Terrain naturel")
+        else -> null
+    }
+
     @Test fun sameDayAndConcurrentVisitsReuseTheVerifiedCopy() = runBlocking {
-        val http = client { if (it.url.toString() == PlacesParser.URL) catalogue else null }
+        val http = client(::normalReply)
         val repo = ExplorerRepository(app, http)
-        assertTrue(List(3) { async { repo.refreshMap() } }.awaitAll().all { it })
-        assertEquals(19, calls.size)
-        assertTrue(calls.drop(1).all { !it.header("If-None-Match").isNullOrBlank() })
+        List(3) { async { repo.onAppOpen() } }.awaitAll()
+        assertEquals(21, calls.size)
+        val paths = calls.filter { it.url.encodedPath.endsWith(".kml") }
+        assertEquals(18, paths.size)
+        assertTrue(paths.all { !it.header("If-None-Match").isNullOrBlank() })
         val previous = repo.map.value.layers!!
         assertEquals(178, previous.data.sections.size)
         assertTrue(previous.checked > 0)
-        assertTrue(repo.refreshMap(manual = true))
-        assertEquals(38, calls.size)
+        repeat(3) { assertTrue(repo.refreshMap()) }
+        assertEquals(21 + 3 * 19, calls.size)
         assertSame(previous.data, repo.map.value.layers!!.data)
         val next = ExplorerRepository(app, http)
-        assertTrue(next.refreshMap(foreground = false))
-        assertEquals(38, calls.size)
+        next.onAppOpen()
+        assertEquals(21 + 3 * 19, calls.size)
         assertEquals(previous.parts, next.map.value.layers!!.parts)
+        calls.clear()
+        assertTrue(next.refreshMap(placesOnly = true))
+        assertEquals(listOf(PlacesParser.URL), calls.map { it.url.toString() })
+    }
+
+    @Test fun autoChecksOnceAcrossProcessRestartsAndAgainAtLocalMidnight() = runBlocking {
+        var now = Instant.parse("2027-07-02T04:01:00Z").toEpochMilli()
+        val http = client(::normalReply)
+        fun count() = calls.count { it.url.toString() == PlacesParser.URL }
+        val repo = ExplorerRepository(app, http) { now }
+        repo.onAppOpen()
+        now = Instant.parse("2027-07-03T03:59:59Z").toEpochMilli()
+        repo.onAppOpen()
+        ExplorerRepository(app, http) { now }.onAppOpen()
+        assertEquals(1, count())
+        now += 1000
+        repo.onAppOpen()
+        repo.onAppOpen()
+        assertEquals(2, count())
+    }
+
+    @Test fun offlineLaunchDoesNotLoopAndSettingsCanRetryImmediately() = runBlocking {
+        var offline = true
+        val http = client { req -> if (offline) throw java.io.IOException("hors ligne") else normalReply(req) }
+        val repo = ExplorerRepository(app, http)
+        repo.onAppOpen()
+        assertTrue(repo.map.value.placesFailed)
+        assertEquals(103, repo.map.value.directory!!.places.size)
+        assertEquals(178, repo.map.value.layers!!.data.sections.size)
+        calls.clear()
+        offline = false
+        val next = ExplorerRepository(app, http)
+        next.onAppOpen()
+        assertTrue(calls.isEmpty())
+        assertTrue(next.map.value.layersFailed)
+        assertTrue(next.refreshMap())
+        assertFalse(next.map.value.layersFailed)
+        assertFalse(next.map.value.placesFailed)
+        assertEquals(19, calls.size)
     }
 
     @Test fun changedDistrictAndRoutePersistAndFailedDownloadPreservesBoth() = runBlocking {
@@ -143,7 +191,7 @@ class ExplorerSyncTest {
         assertTrue(d.label.inside(d.boundary))
         assertEquals("\"v2\"", verified.parts.getValue(97).tag)
         fail = true
-        assertFalse(repo.refreshMap(manual = true))
+        assertFalse(repo.refreshMap())
         assertEquals("\"v2\"", calls.last { it.url.toString() == routeUrl }.header("If-None-Match"))
         assertTrue(repo.map.value.layersFailed)
         assertFalse(repo.map.value.placesFailed)
@@ -178,16 +226,16 @@ class ExplorerSyncTest {
             }
         }
         val repo = ExplorerRepository(app, http)
-        assertFalse(repo.daily())
+        repo.onAppOpen()
         assertTrue(repo.board(Sport.ICE).value.failed)
         assertNotNull(repo.board(Sport.BALL).value.snapshot)
         assertTrue(repo.map.value.layers!!.checked > 0)
         calls.clear()
         unavailable = false
-        assertTrue(repo.daily())
+        assertTrue(repo.refreshSport(Sport.ICE))
         assertEquals(listOf(Sport.ICE.url), calls.map { it.url.toString() })
         calls.clear()
-        assertTrue(repo.daily())
+        repo.onAppOpen()
         assertTrue(calls.isEmpty())
         val point = ParkPoint(45.68, -73.91)
         val directory = Directory(listOf(Place(listOf(CityPoint(18, "Parc", "blainville", point, setOf(1))))))

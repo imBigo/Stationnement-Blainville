@@ -1,0 +1,3 @@
+• À la première ouverture de la journée, l’application vérifie les données d’Explorer.
+• Dans Réglages → Explorer, consulte les dates de vérification des lieux, des districts et des pistes cyclables.
+• Touche « Actualiser maintenant » aussi souvent que tu veux. Sans réseau, tes dernières données restent disponibles.
